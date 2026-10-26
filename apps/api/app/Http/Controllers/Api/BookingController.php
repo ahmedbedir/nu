@@ -25,6 +25,69 @@ class BookingController extends Controller
     ) {}
 
     /**
+     * GET /api/v1/bookings — the caller's own bookings only.
+     * A professional sees bookings assigned to their profile; a customer sees
+     * bookings they own. Never a cross-account listing.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $profile = \App\Models\ProfessionalProfile::query()->where('user_id', $user->id)->first();
+
+        $bookings = Booking::query()
+            ->when(
+                $profile,
+                fn ($q) => $q->where('professional_profile_id', $profile->id),
+                fn ($q) => $q->where('customer_user_id', $user->id),
+            )
+            ->with(['request.service', 'visitAddress', 'professional'])
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (Booking $b) => $this->summary($b) + [
+                'service_name_ar' => $b->request?->service?->name_ar,
+                'service_name_en' => $b->request?->service?->name_en,
+                'visit_area' => $b->visitAddress?->label,
+            ]);
+
+        return response()->json(['data' => $bookings]);
+    }
+
+    /** POST /api/v1/bookings/{booking}/cancel */
+    public function cancel(Request $request, Booking $booking): JsonResponse
+    {
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+            'cancelled_by' => ['sometimes', \Illuminate\Validation\Rule::in(['customer', 'provider'])],
+        ]);
+
+        $cancellations = app(\App\Domain\Booking\Services\CancellationService::class);
+
+        if (($data['cancelled_by'] ?? 'customer') === 'provider') {
+            $profile = \App\Models\ProfessionalProfile::query()->where('user_id', $request->user()->id)->first();
+
+            if (! $profile || (int) $booking->professional_profile_id !== (int) $profile->id) {
+                abort(403);
+            }
+
+            $updated = $cancellations->cancelByProvider($booking, $request->user(), $data['reason'] ?? null);
+        } else {
+            $this->authorize('manage', $booking);
+            $updated = $cancellations->cancelByCustomer($booking, $request->user(), $data['reason'] ?? null);
+        }
+
+        return response()->json(['booking' => $this->summary($updated)]);
+    }
+
+    /** GET /api/v1/bookings/{booking}/cancellation-quote */
+    public function cancellationQuote(Request $request, Booking $booking): JsonResponse
+    {
+        $this->authorize('view', $booking);
+
+        return response()->json(app(\App\Domain\Booking\Services\CancellationService::class)->quote($booking));
+    }
+
+    /**
      * POST /api/v1/bookings/eligibility
      *
      * Runs the deterministic screen without creating anything, so the UI can show

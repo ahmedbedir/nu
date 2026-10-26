@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { api, getToken, openOperationsStream, setToken, type StreamEvent } from './lib/api';
+import { api, getToken, openOperationsStream, setToken, type Queues, type StreamEvent } from './lib/api';
 
 type Locale = 'ar' | 'en';
 
@@ -32,6 +32,10 @@ onMounted(async () => {
   if (getToken()) {
     const me = await api.me();
     signedIn.value = me.ok;
+    if (me.ok) {
+      connectStream();
+      void loadQueues();
+    }
   }
 });
 
@@ -61,6 +65,7 @@ async function verify() {
   setToken(res.data!.token);
   signedIn.value = true;
   connectStream();
+  void loadQueues();
 }
 
 onUnmounted(() => {
@@ -93,6 +98,40 @@ const kpis = computed(() => [
   { key: 'online', label: ar.value ? 'أحداث اليوم' : 'Events today', value: String(events.value.length) },
   { key: 'sos', label: ar.value ? 'استغاثات مفتوحة' : 'Open SOS', value: String(sosOpen.value) },
 ]);
+
+/* ---------- back-office queues ---------- */
+const queues = ref<Queues | null>(null);
+const queueError = ref<string | null>(null);
+const actionBusy = ref(false);
+
+async function loadQueues() {
+  const res = await api.queues();
+  if (res.ok && res.data) queues.value = res.data.queues;
+  else queueError.value = res.status === 403 ? t('لا تملك صلاحية لعرض الطوابير', 'You lack permission for these queues') : t('تعذر تحميل الطوابير', 'Could not load queues');
+}
+
+async function publish(publicId: string) {
+  actionBusy.value = true;
+  await api.publishService(publicId, 'approved in operations review');
+  actionBusy.value = false;
+  await loadQueues();
+}
+
+async function suspend(publicId: string) {
+  const reason = window.prompt(t('سبب التعليق (مطلوب)', 'Suspension reason (required)'));
+  if (!reason) return;
+  actionBusy.value = true;
+  await api.suspendService(publicId, reason);
+  actionBusy.value = false;
+  await loadQueues();
+}
+
+async function reviewCredential(publicId: string, verdict: 'approved' | 'rejected') {
+  actionBusy.value = true;
+  await api.reviewCredential(publicId, verdict);
+  actionBusy.value = false;
+  await loadQueues();
+}
 
 function connectStream() {
   if (closeStream) return;
@@ -305,6 +344,63 @@ function t(arText: string, enText: string) {
           </section>
         </div>
 
+        <!-- Back-office queues: catalog, credentials, finance -->
+        <section v-if="active !== 'ops'" class="panel">
+          <header class="panel-head">
+            <h2>{{ t('طوابير العمل', 'Work queues') }}</h2>
+            <span class="panel-tag">{{ active }}</span>
+          </header>
+
+          <p v-if="queueError" class="queue-error">{{ queueError }}</p>
+
+          <template v-else-if="queues">
+            <div v-if="active === 'catalog' && queues.catalog" class="queue-block">
+              <p class="queue-meta">
+                {{ t('مسودات وموقوفة', 'Draft & suspended') }}: <b>{{ queues.catalog.draft }}</b> ·
+                {{ t('منشورة', 'Published') }}: <b>{{ queues.catalog.published }}</b>
+              </p>
+              <ul v-if="queues.catalog.items.length" class="queue-list">
+                <li v-for="item in queues.catalog.items" :key="item.public_id">
+                  <span class="queue-name">{{ item.name_ar }} <code>{{ item.code }}</code></span>
+                  <span class="queue-actions">
+                    <button :disabled="actionBusy" @click="publish(item.public_id)">{{ t('نشر', 'Publish') }}</button>
+                    <button v-if="item.status === 'published'" :disabled="actionBusy" class="danger" @click="suspend(item.public_id)">{{ t('تعليق', 'Suspend') }}</button>
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="queue-empty">{{ t('لا توجد خدمات بانتظار الاعتماد', 'No services awaiting approval') }}</p>
+            </div>
+
+            <div v-else-if="active === 'providers' && queues.credentials" class="queue-block">
+              <p class="queue-meta">{{ t('بانتظار المراجعة', 'Pending review') }}: <b>{{ queues.credentials.pending }}</b></p>
+              <ul v-if="queues.credentials.items.length" class="queue-list">
+                <li v-for="item in queues.credentials.items" :key="item.public_id">
+                  <span class="queue-name">{{ item.title }} · {{ item.profile ?? '—' }}</span>
+                  <span class="queue-actions">
+                    <button :disabled="actionBusy" @click="reviewCredential(item.public_id, 'approved')">{{ t('اعتماد', 'Approve') }}</button>
+                    <button :disabled="actionBusy" class="danger" @click="reviewCredential(item.public_id, 'rejected')">{{ t('رفض', 'Reject') }}</button>
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="queue-empty">{{ t('لا توجد تراخيص بانتظار المراجعة', 'No credentials awaiting review') }}</p>
+            </div>
+
+            <div v-else-if="active === 'finance' && queues.finance" class="queue-block">
+              <div class="queue-cards">
+                <div><span>{{ t('استردادات معلقة', 'Refunds pending') }}</span><b>{{ queues.finance.refunds_pending }}</b></div>
+                <div><span>{{ t('نزاعات مفتوحة', 'Open disputes') }}</span><b>{{ queues.finance.disputes_open }}</b></div>
+              </div>
+              <p class="queue-note">{{ t('اعتماد الاسترداد يتطلب صلاحية المدير المالي وموافقة ثانية فوق ٥٠٠ ج.م.', 'Refund approval requires finance permission and a second approver above EGP 500.') }}</p>
+            </div>
+
+            <div v-else class="queue-block">
+              <p class="queue-empty">{{ t('لا توجد بيانات لهذا القسم بعد.', 'No data for this section yet.') }}</p>
+            </div>
+          </template>
+
+          <p v-else class="queue-empty">{{ t('جارٍ التحميل…', 'Loading…') }}</p>
+        </section>
+
         <section class="panel">
           <header class="panel-head">
             <h2>{{ t('جاهزية المناوبة', 'Duty readiness') }}</h2>
@@ -444,6 +540,26 @@ function t(arText: string, enText: string) {
 .zone-c { width: 62px; height: 62px; inset-block-end: 22px; inset-inline-start: 118px; }
 .map-note { position: absolute; inset-inline: 10px; bottom: 10px; font-size: 10px; line-height: 1.6;
   color: var(--neutral-600); background: rgba(255, 255, 255, 0.9); border-radius: 8px; padding: 6px 9px; }
+
+.queue-block { display: grid; gap: 10px; }
+.queue-meta { margin: 0; font-size: 12px; color: var(--neutral-600); }
+.queue-error { margin: 0; font-size: 12px; color: var(--coral-600); background: var(--coral-50); border-radius: 8px; padding: 8px 11px; }
+.queue-empty { margin: 0; font-size: 12px; color: var(--neutral-400); }
+.queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.queue-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 11px; border-radius: 9px; background: var(--neutral-25); font-size: 12px; }
+.queue-name { color: var(--navy); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-name code { font-size: 10px; color: var(--neutral-400); }
+.queue-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.queue-actions button { border: 1px solid var(--neutral-200); background: #fff; border-radius: 7px;
+  padding: 4px 10px; font-size: 11px; font-weight: 600; color: var(--brand-700); }
+.queue-actions button.danger { color: var(--coral-600); border-color: var(--coral-100); }
+.queue-actions button:disabled { opacity: 0.5; }
+.queue-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.queue-cards div { display: grid; gap: 4px; background: var(--neutral-25); border-radius: 10px; padding: 12px; }
+.queue-cards span { font-size: 11px; color: var(--neutral-500); }
+.queue-cards b { font-size: 20px; color: var(--navy); }
+.queue-note { margin: 0; font-size: 11px; color: var(--neutral-500); line-height: 1.7; }
 
 .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .checklist li { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--neutral-600); }

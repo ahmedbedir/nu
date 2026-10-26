@@ -119,8 +119,38 @@ export function openOperationsStream(
   };
 }
 
+export interface Queues {
+  credentials?: { pending: number; items: Array<{ public_id: string; type: string; title: string; profile: string | null; expires_at: string | null }> };
+  catalog?: { draft: number; published: number; items: Array<{ public_id: string; code: string; name_ar: string; status: string }> };
+  finance?: { refunds_pending: number; disputes_open: number };
+  safety?: { sos_open: number; sos_unacknowledged: number };
+  support?: { open_tickets: number };
+  reviews?: { pending_moderation: number };
+}
+
 export const api = {
   health: () => call<{ status: string; checks: unknown }>('/health', {}, false),
+  queues: () => call<{ queues: Queues }>('/admin/queues'),
+  publishService: (publicId: string, changeNote?: string) =>
+    call<{ service: { public_id: string; status: string } }>(`/admin/catalog/services/${publicId}/publish`, {
+      method: 'POST',
+      body: JSON.stringify({ change_note: changeNote }),
+    }),
+  suspendService: (publicId: string, reason: string) =>
+    call<{ service: { public_id: string; status: string } }>(`/admin/catalog/services/${publicId}/suspend`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  reviewCredential: (publicId: string, verdict: 'approved' | 'rejected', notes?: string) =>
+    call<{ credential: { public_id: string; status: string } }>(`/professional-credentials/${publicId}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ verdict, notes }),
+    }),
+  moderateReview: (publicId: string, verdict: 'approved' | 'rejected') =>
+    call<{ review: { public_id: string; moderation_status: string } }>(`/admin/reviews/${publicId}/moderate`, {
+      method: 'POST',
+      body: JSON.stringify({ verdict }),
+    }),
   me: () => call<{ user: { name: string; public_id: string } }>('/auth/me'),
   requestOtp: (phone: string) =>
     call<{ dev_code: string | null }>('/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) }, false),

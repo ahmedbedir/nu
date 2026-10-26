@@ -247,6 +247,53 @@ export const api = {
 
   booking: (bookingId: string) => request<{ booking: BookingSummary }>(`/bookings/${bookingId}`),
 
+  bookings: () => request<{ data: BookingSummary[] }>('/bookings'),
+  visits: () => request<{ data: Array<{ public_id: string; state: string; booking_public_id?: string; billed_minutes?: number | null; session_started_at?: string | null; session_ended_at?: string | null }> }>('/visits'),
+  invoices: () => request<{ data: Array<{ public_id: string; state: string; total: string; currency: string; lines: Array<{ description_ar: string; description_en: string; amount: string }> }> }>('/invoices'),
+  subscriptions: () => request<{ data: Array<{ public_id: string; plan_name_ar: string; plan_name_en: string; units_remaining: number; used_units: number; status: string; valid_until?: string | null }> }>('/subscriptions'),
+  supportTickets: () => request<{ data: Array<{ public_id: string; subject: string; category: string; state: string; created_at: string }> }>('/support-tickets'),
+  createSupportTicket: (payload: { subject: string; description: string; category: string; booking_public_id?: string }) => request<{ ticket: { public_id: string; state: string } }>('/support-tickets', { method: 'POST', body: JSON.stringify(payload) }),
+  conversation: (bookingId: string) => request<{ conversation: { public_id: string; status: string; messages: Array<{ sender_role: string; body: string; created_at: string }> } }>(`/bookings/${bookingId}/conversation`),
+  sendMessage: (bookingId: string, body: string) => request<{ message: { sender_role: string; body: string; created_at: string } }>(`/bookings/${bookingId}/conversation/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
+
+  // --- provider mode ---
+  providerDashboard: () =>
+    request<{
+      profile: { public_id: string; display_name: string; status: string; profession: string | null; years_experience_self_declared: number };
+      readiness: { has_valid_credential: boolean; approved_services: string[]; presence_status: string; fresh_for_instant: boolean };
+      today: { visits: number; open: number };
+    }>('/professionals/dashboard'),
+
+  providerWallet: () =>
+    request<{ wallet: { currency: string; recognised_earnings: string; cash_collected: string; commission_owed: string } }>('/professionals/wallet'),
+
+  providerOffers: () =>
+    request<{ data: Array<{ public_id: string; distance_m: number | null; eta_seconds: number | null; service_name_ar?: string; service_name_en?: string; visit_area?: string | null }> }>('/professionals/offers'),
+
+  professionalMe: () =>
+    request<{ profile: any }>('/professionals/me'),
+
+  setPresence: (status: string, latitude?: number, longitude?: number) =>
+    request<{ presence: { status: string; fresh_for_instant: boolean } }>('/professionals/presence', {
+      method: 'PUT',
+      body: JSON.stringify({ status, latitude, longitude }),
+    }),
+
+  acceptOffer: (offerId: string) => request<{ booking: { public_id: string; state: string } }>(`/offers/${offerId}/accept`, { method: 'POST' }),
+  declineOffer: (offerId: string) => request<{ declined: boolean }>(`/offers/${offerId}/decline`, { method: 'POST' }),
+
+  providerOnboard: (profession_code: string, display_name: string, gender: 'male' | 'female') =>
+    request<{ profile: { public_id: string; status: string } }>('/professionals/onboarding', {
+      method: 'POST',
+      body: JSON.stringify({ profession_code, display_name, gender }),
+    }),
+
+  addCredential: (payload: { credential_type: string; title: string; issuing_body?: string; expires_at?: string }) =>
+    request<{ credential: { public_id: string; status: string } }>('/professionals/credentials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   raiseSos: (payload: {
     reporter_role: 'customer' | 'professional';
     booking_public_id?: string;

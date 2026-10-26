@@ -61,12 +61,26 @@ export function SiteHeader({ locale, dict }: { locale: Locale; dict: Dictionary 
             {dict.nav.howItWorks}
           </Link>
           {signedIn && (
-            <Link
-              href={`/${locale}/patients`}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
-            >
-              {dict.nav.patients}
-            </Link>
+            <>
+              <Link
+                href={`/${locale}/patients`}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
+              >
+                {dict.nav.patients}
+              </Link>
+              <Link
+                href={`/${locale}/visits`}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
+              >
+                {dict.nav.bookings}
+              </Link>
+              <Link
+                href={`/${locale}/provider`}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
+              >
+                {isRtl ? 'وضع الممارس' : 'Provider mode'}
+              </Link>
+            </>
           )}
         </nav>
 

@@ -1,0 +1,338 @@
+{
+  "product": "HomeCare Egypt Design Showroom",
+  "type": "static UX demo, no backend",
+  "database": "nu / MySQL, only in actual implementation not touched",
+  "roles": {
+    "public": {
+      "title": "الموقع العام",
+      "label": "PUBLIC EXPERIENCE",
+      "description": "الانطباع الأول والخدمات والتغطية ونقطة الدخول إلى المنصة",
+      "icon": "✦",
+      "accent": "#3cb9c4",
+      "flow": [
+        "landing"
+      ]
+    },
+    "patient": {
+      "title": "تجربة العميل والمريض",
+      "label": "PATIENT & FAMILY",
+      "description": "من البحث والحجز إلى تتبع الزيارة والفاتورة والتقييم",
+      "icon": "♡",
+      "accent": "#3a91e8",
+      "flow": [
+        "sign-in",
+        "home",
+        "patients",
+        "professional",
+        "booking",
+        "dispatch",
+        "live-visit",
+        "visit-chat",
+        "receipt",
+        "review",
+        "visits",
+        "subscriptions",
+        "consent",
+        "support",
+        "sos",
+        "secure-chat",
+        "review-alt"
+      ]
+    },
+    "provider": {
+      "title": "تجربة الممرض ومقدم الخدمة",
+      "label": "NURSE & PRACTITIONER",
+      "description": "من اعتماد الأوراق إلى استلام الطلب وتوثيق الرعاية وتسوية المستحقات",
+      "icon": "✚",
+      "accent": "#16af8e",
+      "flow": [
+        "credentials",
+        "dashboard",
+        "offers",
+        "procedures",
+        "wallet"
+      ]
+    },
+    "admin": {
+      "title": "الإدارة وغرفة العمليات",
+      "label": "ADMIN & OPERATIONS",
+      "description": "المراقبة الحية، الـSOS، والاعتماد الطبي للخدمات",
+      "icon": "▦",
+      "accent": "#f2876c",
+      "flow": [
+        "operations",
+        "catalog"
+      ]
+    }
+  },
+  "pages": [
+    {
+      "role": "public",
+      "route": "public/landing.html",
+      "source": "_21/code.html",
+      "title": "الموقع التعريفي",
+      "desc": "الانطلاق والتعرف على المنصة",
+      "nav_anchors_processed": 6,
+      "wired_ctas": 2
+    },
+    {
+      "role": "patient",
+      "route": "patient/home.html",
+      "source": "homecare_egypt/code.html",
+      "title": "الرئيسية والبحث عن الرعاية",
+      "desc": "البحث والخدمات والمتاحون",
+      "nav_anchors_processed": 6,
+      "wired_ctas": 7
+    },
+    {
+      "role": "patient",
+      "route": "patient/sign-in.html",
+      "source": "_2/code.html",
+      "title": "تسجيل الدخول والتحقق",
+      "desc": "التحقق متعدد العوامل",
+      "nav_anchors_processed": 3,
+      "wired_ctas": 1
+    },
+    {
+      "role": "patient",
+      "route": "patient/patients.html",
+      "source": "_9/code.html",
+      "title": "ملفات المرضى والتفويض",
+      "desc": "إدارة ملفات المرضى",
+      "nav_anchors_processed": 4,
+      "wired_ctas": 0
+    },
+    {
+      "role": "patient",
+      "route": "patient/consent.html",
+      "source": "_14/code.html",
+      "title": "الخصوصية والموافقات",
+      "desc": "إدارة الأذونات",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 0
+    },
+    {
+      "role": "patient",
+      "route": "patient/professional.html",
+      "source": "_16/code.html",
+      "title": "ملف الممرض والحجز المباشر",
+      "desc": "عرض المؤهلات والتوافر",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 1
+    },
+    {
+      "role": "patient",
+      "route": "patient/booking.html",
+      "source": "_4/code.html",
+      "title": "طلب زيارة تمريضية",
+      "desc": "حجز خدمة أو موعد",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 1
+    },
+    {
+      "role": "patient",
+      "route": "patient/dispatch.html",
+      "source": "_1/code.html",
+      "title": "البحث الذكي عن ممرض",
+      "desc": "موجات البحث والمطابقة",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 2
+    },
+    {
+      "role": "patient",
+      "route": "patient/live-visit.html",
+      "source": "_3/code.html",
+      "title": "تتبع الزيارة وتأكيد الوصول",
+      "desc": "متابعة الحركة والاستقبال",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 3
+    },
+    {
+      "role": "patient",
+      "route": "patient/visit-chat.html",
+      "source": "_17/code.html",
+      "title": "محادثة أثناء الزيارة",
+      "desc": "محادثة الزيارة",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 0
+    },
+    {
+      "role": "patient",
+      "route": "patient/receipt.html",
+      "source": "_6/code.html",
+      "title": "الزيارة والتقرير والفاتورة",
+      "desc": "التقرير والحساب",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 1
+    },
+    {
+      "role": "patient",
+      "route": "patient/review.html",
+      "source": "_20/code.html",
+      "title": "تقييم مقدم الخدمة",
+      "desc": "تقييم ما بعد الزيارة",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 2
+    },
+    {
+      "role": "patient",
+      "route": "patient/visits.html",
+      "source": "_10/code.html",
+      "title": "الزيارات والمواعيد",
+      "desc": "الجدول والزيارات المتكررة",
+      "nav_anchors_processed": 4,
+      "wired_ctas": 2
+    },
+    {
+      "role": "patient",
+      "route": "patient/subscriptions.html",
+      "source": "_12/code.html",
+      "title": "الباقات والاشتراكات",
+      "desc": "الرعاية المستمرة",
+      "nav_anchors_processed": 5,
+      "wired_ctas": 1
+    },
+    {
+      "role": "patient",
+      "route": "patient/secure-chat.html",
+      "source": "_19/code.html",
+      "title": "محادثة آمنة",
+      "desc": "تصميم محادثة بديل",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 0
+    },
+    {
+      "role": "patient",
+      "route": "patient/review-alt.html",
+      "source": "_18/code.html",
+      "title": "تقييم الخدمة — بديل تصميم",
+      "desc": "نموذج تقييم بديل",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 2
+    },
+    {
+      "role": "patient",
+      "route": "patient/support.html",
+      "source": "_15/code.html",
+      "title": "الشكاوى والنزاعات",
+      "desc": "فتح ومراجعة شكوى",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 1
+    },
+    {
+      "role": "patient",
+      "route": "patient/sos.html",
+      "source": "sos_1/code.html",
+      "title": "الاستغاثة SOS — نموذج فقط",
+      "desc": "شاشة استغاثة للعرض فقط",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 0
+    },
+    {
+      "role": "provider",
+      "route": "provider/credentials.html",
+      "source": "_13/code.html",
+      "title": "التراخيص والاعتماد المهني",
+      "desc": "الاعتماد ورفع المستندات",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 0
+    },
+    {
+      "role": "provider",
+      "route": "provider/dashboard.html",
+      "source": "_7/code.html",
+      "title": "لوحة عمل الممرض",
+      "desc": "مواعيد اليوم والحالة",
+      "nav_anchors_processed": 4,
+      "wired_ctas": 2
+    },
+    {
+      "role": "provider",
+      "route": "provider/offers.html",
+      "source": "_5/code.html",
+      "title": "الطلبات والعروض الجديدة",
+      "desc": "قبول أو رفض العروض",
+      "nav_anchors_processed": 5,
+      "wired_ctas": 1
+    },
+    {
+      "role": "provider",
+      "route": "provider/procedures.html",
+      "source": "_8/code.html",
+      "title": "توثيق الإجراءات الطبية",
+      "desc": "توثيق الرعاية",
+      "nav_anchors_processed": 0,
+      "wired_ctas": 1
+    },
+    {
+      "role": "provider",
+      "route": "provider/wallet.html",
+      "source": "_11/code.html",
+      "title": "العمولات والمستحقات",
+      "desc": "القيود والتسويات",
+      "nav_anchors_processed": 5,
+      "wired_ctas": 0
+    },
+    {
+      "role": "admin",
+      "route": "admin/operations.html",
+      "source": "sos_2/code.html",
+      "title": "غرفة العمليات والطوارئ",
+      "desc": "الزيارات والتنبيهات المباشرة",
+      "nav_anchors_processed": 6,
+      "wired_ctas": 0
+    },
+    {
+      "role": "admin",
+      "route": "admin/catalog.html",
+      "source": "_22/code.html",
+      "title": "إدارة الخدمات والاعتماد الطبي",
+      "desc": "مراجعة ونشر الخدمات",
+      "nav_anchors_processed": 6,
+      "wired_ctas": 0
+    }
+  ],
+  "primary_flows": {
+    "patient": [
+      "public/landing.html",
+      "patient/sign-in.html",
+      "patient/home.html",
+      "patient/patients.html",
+      "patient/professional.html",
+      "patient/booking.html",
+      "patient/dispatch.html",
+      "patient/live-visit.html",
+      "patient/visit-chat.html",
+      "patient/receipt.html",
+      "patient/review.html",
+      "patient/visits.html",
+      "patient/subscriptions.html",
+      "patient/consent.html",
+      "patient/support.html",
+      "patient/sos.html"
+    ],
+    "provider": [
+      "provider/credentials.html",
+      "provider/dashboard.html",
+      "provider/offers.html",
+      "provider/procedures.html",
+      "provider/wallet.html"
+    ],
+    "admin": [
+      "admin/operations.html",
+      "admin/catalog.html"
+    ]
+  },
+  "external_assets": [
+    "cdn.tailwindcss.com",
+    "fonts.googleapis.com",
+    "lh3.googleusercontent.com"
+  ],
+  "gaps": [
+    "Full admin finance, credential review, reports, RBAC UI not provided by Stitch",
+    "Nurse dedicated patient visit and check-in screens missing",
+    "Public user registration independent screens missing; login/OTP mock only",
+    "Separate clinical patient assessment, verified payments and SOS actual behavior missing",
+    "No actual API, forms, maps, location telemetry, payments or messaging connected"
+  ]
+}

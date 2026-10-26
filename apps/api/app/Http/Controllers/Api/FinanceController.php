@@ -13,6 +13,34 @@ use Illuminate\Validation\Rule;
 
 class FinanceController extends Controller
 {
+    /** GET /api/v1/invoices */
+    public function invoices(Request $request): JsonResponse
+    {
+        $invoices = \App\Models\Invoice::query()
+            ->where('customer_user_id', $request->user()->id)
+            ->with(['lines', 'visit'])
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn ($invoice) => [
+                'public_id' => $invoice->public_id,
+                'state' => $invoice->state,
+                'subtotal' => (string) $invoice->subtotal,
+                'total' => (string) $invoice->total,
+                'commission_total' => (string) $invoice->commission_total,
+                'currency' => $invoice->currency,
+                'settled_at' => $invoice->settled_at?->toIso8601String(),
+                'lines' => $invoice->lines->map(fn ($line) => [
+                    'kind' => $line->kind,
+                    'description_ar' => $line->description_ar,
+                    'description_en' => $line->description_en,
+                    'amount' => (string) $line->amount,
+                ]),
+            ]);
+
+        return response()->json(['data' => $invoices]);
+    }
+
     public function __construct(
         private readonly RefundService $refunds,
         private readonly PaymentWebhookService $payments,

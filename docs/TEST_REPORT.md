@@ -33,7 +33,7 @@
 
 ## Run 2026-10-25 — Phase 2/3/4 service layer
 
-**Result (cumulative): 66 passed (239 assertions), 0 failed**
+**Result (cumulative): 106 passed (348 assertions), 0 failed**
 
 | Test ID | Suite | What it proves | Result |
 |---|---|---|---|
@@ -135,6 +135,33 @@ Also verified in this run:
   inventing bookings, and renders real booking and SOS events as they arrive.
 
 ### Browser / HTTP verification — 2026-10-25
+
+## Run 2026-10-26 — Lifecycle, plans, chat and back office
+
+**13 new tests / 37 assertions. Cumulative: 106 passed, 348 assertions, 0 failed**
+
+| Test ID | Case | Result |
+|---|---|---|
+| T-051 | Free cancellation before departure (fee 0.00) | PASS |
+| T-051 | Travel-started phase produces a non-zero fee | PASS |
+| T-051 | Arrival-claimed phase is detected distinctly | PASS |
+| — | Customer cancellation releases the active provider hold | PASS |
+| T-039 | Review refused before the visit is completed (409) | PASS |
+| — | Review created as `pending`; not public until moderated | PASS |
+| — | Unrelated account cannot review a booking (403) | PASS |
+| — | Chat readable only by booking participants (403 otherwise) | PASS |
+| — | Participant can send and read a message | PASS |
+| T-043 | Subscription unit consumed exactly once for a visit | PASS |
+| T-043 | Pause respects the plan cap | PASS |
+| — | Support tickets scoped to the creator | PASS |
+| — | Provider wallet reports 0.00 from the ledger when nothing settled | PASS |
+
+### Builds
+
+| Surface | Command | Result |
+|---|---|---|
+| API | `php artisan test` | 106 passed / 348 assertions |
+| Customer web (incl. provider mode) | `npm run build` | PASS (all new routes emitted) |
 
 | Surface | Command / URL | Result |
 |---|---|---|

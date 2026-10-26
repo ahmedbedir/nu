@@ -108,6 +108,21 @@ Catalog/pricing HTTP endpoints and provider-onboarding endpoints; then the front
 - [x] Operations SSE stream with bearer auth and staff middleware; no PHI/exact location
       is broadcast.
 
+## Lifecycle, chat, plans and back-office (2026-10-26)
+
+- [x] Cancellation with phase-derived fees and provider release (`CancellationService`).
+- [x] Reviews: participants only, completed visit required, published after moderation.
+- [x] Visit chat bound to a booking, participants only, closed conversations rejected.
+- [x] Subscriptions: purchase, consume exactly once per visit, pause within plan cap.
+- [x] Support tickets scoped to the creator; staff see the queue.
+- [x] Provider dashboard, readiness, wallet from recorded ledger values, credential upload.
+- [x] Bookings/visits/invoices list endpoints, each scoped to the caller.
+- [x] Admin queues API (credentials, catalog, finance, safety, support, reviews).
+- [x] Customer UI: visits, invoices, subscriptions, support, SOS, consent.
+- [x] Provider web surface: dashboard, offers accept/decline, wallet, credentials, onboarding.
+- [x] Admin UI: work queues with publish/suspend and credential approve/reject.
+- [x] `docs/SCREEN_INVENTORY.md` maps every supplied Stitch screen to its status.
+
 ## Verification beyond unit tests
 
 - [x] `tools/e2e-smoke.sh` — 13 real HTTP steps against the running server (health,

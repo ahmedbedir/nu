@@ -8,9 +8,15 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\FinanceController;
+use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\OfferController;
 use App\Http\Controllers\Api\OperationsController;
 use App\Http\Controllers\Api\ProfessionalController;
+use App\Http\Controllers\Api\ProviderDashboardController;
+use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\ProviderOfferController;
 use App\Http\Controllers\Api\ProviderPresenceController;
 use App\Http\Controllers\Api\ServiceController;
@@ -45,6 +51,14 @@ Route::prefix('v1')->group(function () {
 
         Route::apiResource('patients', PatientController::class);
 
+        // Bookings, visits and invoices
+        Route::get('bookings', [BookingController::class, 'index']);
+        Route::post('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
+        Route::get('bookings/{booking}/cancellation-quote', [BookingController::class, 'cancellationQuote']);
+        Route::get('visits', [VisitController::class, 'index']);
+        Route::get('visits/{visit}', [VisitController::class, 'show']);
+        Route::get('invoices', [FinanceController::class, 'invoices']);
+
         // Visit addresses (the destination, never the booker's device position)
         Route::get('patients/{patient}/addresses', [AddressController::class, 'index']);
         Route::post('patients/{patient}/addresses', [AddressController::class, 'store']);
@@ -76,6 +90,23 @@ Route::prefix('v1')->group(function () {
         Route::post('sos/{incident}/ack', [SosController::class, 'acknowledge']);
         Route::post('sos/{incident}/close', [SosController::class, 'close']);
 
+        // Reviews, chat, subscriptions and support
+        Route::post('bookings/{booking}/reviews', [ReviewController::class, 'store']);
+        Route::get('professionals/{profile}/reviews', [ReviewController::class, 'forProfessional']);
+        Route::get('bookings/{booking}/conversation', [ChatController::class, 'show']);
+        Route::post('bookings/{booking}/conversation/messages', [ChatController::class, 'send']);
+        Route::get('subscription-plans', [SubscriptionController::class, 'plans']);
+        Route::get('subscriptions', [SubscriptionController::class, 'mine']);
+        Route::post('subscriptions', [SubscriptionController::class, 'purchase']);
+        Route::post('subscriptions/{subscription}/pause', [SubscriptionController::class, 'pause']);
+        Route::post('subscriptions/{subscription}/resume', [SubscriptionController::class, 'resume']);
+        Route::get('support-tickets', [SupportController::class, 'index']);
+        Route::post('support-tickets', [SupportController::class, 'store']);
+
+        // Provider dashboard and wallet
+        Route::get('professionals/dashboard', [ProviderDashboardController::class, 'dashboard']);
+        Route::get('professionals/wallet', [ProviderDashboardController::class, 'wallet']);
+
         // Professional onboarding and verification
         Route::post('professionals/onboarding', [ProfessionalController::class, 'onboard']);
         Route::get('professionals/me', [ProfessionalController::class, 'me']);
@@ -98,6 +129,8 @@ Route::prefix('v1')->group(function () {
             Route::post('catalog/services/{service}/suspend', [CatalogController::class, 'suspend']);
             Route::post('finance/refunds/{refund}/approve', [FinanceController::class, 'approveRefund']);
             Route::get('operations/stream', [OperationsController::class, 'stream']);
+            Route::get('queues', [AdminController::class, 'queues']);
+            Route::post('reviews/{review}/moderate', [AdminController::class, 'moderateReview']);
         });
 
         Route::post('patients/{patient}/delegations', [PatientController::class, 'grantDelegation']);
