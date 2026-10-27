@@ -9,11 +9,14 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\FinanceController;
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminOperationsController;
 use App\Http\Controllers\Api\ChatController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OfferController;
 use App\Http\Controllers\Api\OperationsController;
 use App\Http\Controllers\Api\ProfessionalController;
 use App\Http\Controllers\Api\PrivacyController;
+use App\Http\Controllers\Api\ProcedureController;
 use App\Http\Controllers\Api\ProviderDashboardController;
 use App\Http\Controllers\Api\PublicProfessionalController;
 use App\Http\Controllers\Api\ReviewController;
@@ -88,6 +91,10 @@ Route::prefix('v1')->group(function () {
         Route::post('visits/{visit}/arrive', [VisitController::class, 'arrive']);
         Route::post('visits/{visit}/confirm-arrival', [VisitController::class, 'confirmArrival']);
         Route::post('visits/{visit}/complete', [VisitController::class, 'complete']);
+        Route::get('visits/{visit}/procedures', [ProcedureController::class, 'index']);
+        Route::post('visits/{visit}/procedures', [ProcedureController::class, 'store']);
+        Route::post('visits/{visit}/procedures/{procedure}/correct', [ProcedureController::class, 'correct']);
+        Route::post('visits/{visit}/handover', [ProcedureController::class, 'handover']);
 
         // SOS
         Route::post('sos', [SosController::class, 'store']);
@@ -139,6 +146,26 @@ Route::prefix('v1')->group(function () {
             Route::get('operations/stream', [OperationsController::class, 'stream']);
             Route::get('queues', [AdminController::class, 'queues']);
             Route::post('reviews/{review}/moderate', [AdminController::class, 'moderateReview']);
+
+            // Finance actions (not counters only)
+            Route::get('finance/refunds', [AdminOperationsController::class, 'refunds']);
+            Route::get('finance/disputes', [AdminOperationsController::class, 'disputes']);
+            Route::post('finance/disputes/{dispute}/resolve', [AdminOperationsController::class, 'resolveDispute']);
+            Route::get('finance/payout-batches', [AdminOperationsController::class, 'payoutBatches']);
+            Route::post('finance/payout-batches', [AdminOperationsController::class, 'buildPayoutBatch']);
+            Route::post('finance/payout-batches/{batch}/approve', [AdminOperationsController::class, 'approvePayoutBatch']);
+
+            // Privacy, reviews, support, coverage, audit, notifications
+            Route::get('privacy-requests', [AdminOperationsController::class, 'privacyRequests']);
+            Route::post('privacy-requests/{privacyRequest}/handle', [AdminOperationsController::class, 'handlePrivacyRequest']);
+            Route::get('reviews', [AdminOperationsController::class, 'reviews']);
+            Route::get('support-tickets', [AdminOperationsController::class, 'supportTickets']);
+            Route::post('support-tickets/{ticket}/update', [AdminOperationsController::class, 'updateTicket']);
+            Route::get('coverage', [AdminOperationsController::class, 'coverage']);
+            Route::post('coverage/simulate', [AdminOperationsController::class, 'simulateCoverage']);
+            Route::get('audit-events', [AdminOperationsController::class, 'auditEvents']);
+            Route::get('notifications', [NotificationController::class, 'index']);
+            Route::post('notifications/{dispatch}/retry', [NotificationController::class, 'retry']);
         });
 
         Route::post('patients/{patient}/delegations', [PatientController::class, 'grantDelegation']);
