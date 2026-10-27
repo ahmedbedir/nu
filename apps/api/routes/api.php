@@ -13,7 +13,9 @@ use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\OfferController;
 use App\Http\Controllers\Api\OperationsController;
 use App\Http\Controllers\Api\ProfessionalController;
+use App\Http\Controllers\Api\PrivacyController;
 use App\Http\Controllers\Api\ProviderDashboardController;
+use App\Http\Controllers\Api\PublicProfessionalController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\SupportController;
@@ -37,6 +39,8 @@ Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class);
     Route::get('services', [ServiceController::class, 'index']);
     Route::get('services/{service}', [ServiceController::class, 'show']);
+    Route::get('professionals', [PublicProfessionalController::class, 'index']);
+    Route::get('professionals/{professional}', [PublicProfessionalController::class, 'show'])->whereUlid('professional');
 
     // Public / pre-auth -----------------------------------------------------
     Route::prefix('auth')->group(function () {
@@ -113,6 +117,10 @@ Route::prefix('v1')->group(function () {
         Route::post('professionals/credentials', [ProfessionalController::class, 'storeCredential']);
         Route::post('professional-credentials/{credential}/review', [ProfessionalController::class, 'reviewCredential']);
         Route::post('provider-service-approvals', [ProfessionalController::class, 'approveService']);
+
+        // Privacy requests
+        Route::get('privacy-requests', [PrivacyController::class, 'index']);
+        Route::post('privacy-requests', [PrivacyController::class, 'store']);
 
         // Consent (purpose-specific, revocable)
         Route::post('consents', [ConsentController::class, 'store']);

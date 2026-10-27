@@ -256,6 +256,11 @@ export const api = {
   conversation: (bookingId: string) => request<{ conversation: { public_id: string; status: string; messages: Array<{ sender_role: string; body: string; created_at: string }> } }>(`/bookings/${bookingId}/conversation`),
   sendMessage: (bookingId: string, body: string) => request<{ message: { sender_role: string; body: string; created_at: string } }>(`/bookings/${bookingId}/conversation/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
 
+  professionals: () => request<{ data: Array<{ public_id: string; display_name: string; profession?: string; years_experience_self_declared: number; experience_label: string; rating: number | null; review_count: number }> }>('/professionals', {}, false),
+  professional: (id: string) => request<{ professional: { public_id: string; display_name: string; profession?: string; years_experience_self_declared: number; rating: number | null; review_count: number; reviews: Array<{ overall: number; comment: string | null; created_at: string }> } }>(`/professionals/${id}`, {}, false),
+  privacyRequests: () => request<{ data: Array<{ public_id: string; type: string; state: string; created_at: string }> }>('/privacy-requests'),
+  createPrivacyRequest: (type: string, description?: string) => request<{ request: { public_id: string; type: string; state: string } }>('/privacy-requests', { method: 'POST', body: JSON.stringify({ type, description }) }),
+
   // --- provider mode ---
   providerDashboard: () =>
     request<{
