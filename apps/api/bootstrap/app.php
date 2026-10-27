@@ -8,6 +8,7 @@ use App\Domain\Booking\Exceptions\OfferNotAvailableException;
 use App\Domain\Clinical\Exceptions\ClinicalBlockedException;
 use App\Domain\Shared\Exceptions\DomainRuleException;
 use App\Http\Middleware\EnsureStaff;
+use App\Http\Middleware\SecurityHeaders;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Back-office surfaces require a staff-scoped role, not just a valid token.
         $middleware->alias(['staff' => EnsureStaff::class]);
+
+        // Baseline security headers on every response.
+        $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Every /api/* response is JSON: 401 for guests, 422 for validation,

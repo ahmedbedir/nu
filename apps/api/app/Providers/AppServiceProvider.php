@@ -6,6 +6,8 @@ use App\Domain\Geo\Contracts\GeoDistance;
 use App\Domain\Geo\Services\SqlGeoDistance;
 use App\Domain\Notifications\Channels\LogSmsSender;
 use App\Domain\Notifications\Contracts\SmsSender;
+use App\Domain\Notifications\Channels\LogPushSender;
+use App\Domain\Notifications\Contracts\PushSender;
 use App\Support\Console\DestructiveCommandGuard;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Support\Facades\Event;
@@ -18,6 +20,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // SMS boundary: only the logging adapter may be active locally (#239 gate).
         $this->app->bind(SmsSender::class, LogSmsSender::class);
+
+        // Push boundary: same rule. FCM requires credentials and provider receipts.
+        $this->app->bind(PushSender::class, LogPushSender::class);
 
         // Engine-independent distance/ETA (ADR-002).
         $this->app->bind(GeoDistance::class, SqlGeoDistance::class);

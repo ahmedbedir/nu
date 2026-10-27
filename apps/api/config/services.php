@@ -1,38 +1,33 @@
 <?php
 
 return [
-
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
-
-    'postmark' => [
-        'key' => env('POSTMARK_API_KEY'),
+    'sms' => [
+        'provider' => env('HC_SMS_PROVIDER', 'log'),
+        'twilio_sid' => env('TWILIO_ACCOUNT_SID'),
+        'twilio_token' => env('TWILIO_AUTH_TOKEN'),
+        'twilio_from' => env('TWILIO_FROM'),
     ],
-
-    'resend' => [
-        'key' => env('RESEND_API_KEY'),
+    'push' => [
+        'provider' => env('HC_PUSH_PROVIDER', 'log'),
+        'fcm_project_id' => env('FCM_PROJECT_ID'),
+        'fcm_access_token' => env('FCM_ACCESS_TOKEN'),
     ],
-
-    'ses' => [
-        'key' => env('AWS_ACCESS_KEY_ID'),
-        'secret' => env('AWS_SECRET_ACCESS_KEY'),
-        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+    'whatsapp' => [
+        'provider' => env('HC_WHATSAPP_PROVIDER', 'log'),
+        'token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
     ],
-
-    'slack' => [
-        'notifications' => [
-            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
-            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
-        ],
+    'paymob' => [
+        'hmac_secret' => env('PAYMOB_HMAC_SECRET'),
+        'api_key' => env('PAYMOB_API_KEY'),
+        'integration_id' => env('PAYMOB_INTEGRATION_ID'),
     ],
-
+    'routing' => [
+        'base_url' => env('ROUTING_BASE_URL'),
+        'benchmark_token' => env('ROUTING_BENCHMARK_TOKEN'),
+    ],
+    'malware' => [
+        'clamd_host' => env('CLAMD_HOST'),
+        'clamd_port' => env('CLAMD_PORT'),
+    ],
 ];
