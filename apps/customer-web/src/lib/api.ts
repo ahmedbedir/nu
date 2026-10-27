@@ -294,6 +294,31 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  // --- visit execution ---
+  visit: (visitId: string) =>
+    request<{ visit: { public_id: string; state: string; booking_public_id?: string; billed_minutes?: number | null; session_started_at?: string | null; session_ended_at?: string | null; arrival_claimed_at?: string | null; arrival_confirmed_at?: string | null; departed_at?: string | null } }>(`/visits/${visitId}`),
+
+  setDepartureEta: (visitId: string, minutes: number) =>
+    request<{ visit: any }>(`/visits/${visitId}/departure-eta`, { method: 'POST', body: JSON.stringify({ minutes }) }),
+
+  departVisit: (visitId: string) => request<{ visit: any }>(`/visits/${visitId}/depart`, { method: 'POST' }),
+
+  arriveVisit: (visitId: string, latitude?: number, longitude?: number) =>
+    request<{ visit: any; note: string }>(`/visits/${visitId}/arrive`, {
+      method: 'POST',
+      body: JSON.stringify({ latitude, longitude }),
+    }),
+
+  confirmArrival: (visitId: string) => request<{ visit: any }>(`/visits/${visitId}/confirm-arrival`, { method: 'POST' }),
+
+  completeVisit: (visitId: string) => request<{ visit: any }>(`/visits/${visitId}/complete`, { method: 'POST' }),
+
+  submitReview: (bookingId: string, payload: { overall: number; comment?: string; cleanliness?: number; punctuality?: number; professionalism?: number; communication?: number }) =>
+    request<{ review: { public_id: string; moderation_status: string } }>(`/bookings/${bookingId}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, direction: 'customer_to_provider' }),
+    }),
+
   raiseSos: (payload: {
     reporter_role: 'customer' | 'professional';
     booking_public_id?: string;
