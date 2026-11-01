@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api, getToken } from '@/lib/api';
+import { VisitMap } from '@/components/visit-map';
 import type { Locale } from '@/lib/i18n';
 import type { Dictionary } from '@/messages/ar';
 
@@ -181,6 +182,7 @@ export function LiveVisit({ locale, dict, visitId }: { locale: Locale; dict: Dic
         <div className="flex gap-2">
           <Link href={`/${locale}/sos`} className="btn-danger !py-2 !text-xs">{t.sos}</Link>
           {isProvider && <Link href={`/${locale}/provider`} className="btn-secondary !py-2 !text-xs">{t.providerMode}</Link>}
+          {isProvider && <Link href={`/${locale}/provider/visits/${visitId}`} className="btn-secondary !py-2 !text-xs">{ar ? 'التوثيق والتسليم' : 'Docs & handover'}</Link>}
         </div>
       </div>
 
@@ -199,6 +201,13 @@ export function LiveVisit({ locale, dict, visitId }: { locale: Locale; dict: Dic
             </p>
           </div>
         </div>
+
+        <VisitMap
+          locale={locale}
+          state={visit.state}
+          departed={Boolean(visit.departed_at)}
+          arrived={Boolean(visit.arrival_confirmed_at)}
+        />
 
         <dl className="mt-6 grid gap-3 border-t border-neutral-100 pt-5 text-sm sm:grid-cols-2">
           <div className="flex justify-between"><dt className="text-neutral-500">{t.departed}</dt>

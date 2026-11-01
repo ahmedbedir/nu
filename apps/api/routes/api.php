@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\PrivacyController;
 use App\Http\Controllers\Api\ProcedureController;
 use App\Http\Controllers\Api\ProviderDashboardController;
 use App\Http\Controllers\Api\PublicProfessionalController;
+use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\SupportController;
@@ -42,6 +43,7 @@ Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class);
     Route::get('services', [ServiceController::class, 'index']);
     Route::get('services/{service}', [ServiceController::class, 'show']);
+    Route::get('regions', [RegionController::class, 'index']);
     Route::get('professionals', [PublicProfessionalController::class, 'index']);
     Route::get('professionals/{professional}', [PublicProfessionalController::class, 'show'])->whereUlid('professional');
 

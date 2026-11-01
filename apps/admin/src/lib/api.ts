@@ -183,3 +183,132 @@ export const api = {
       false,
     ),
 };
+// ---------------------------------------------------------------- back office
+
+export interface RefundRow {
+  public_id: string;
+  amount: string;
+  method: string;
+  state: string;
+  reason: string;
+  invoice_public_id: string | null;
+  requires_second_approver: boolean;
+  created_at: string | null;
+}
+
+export interface DisputeRow {
+  public_id: string;
+  category: string;
+  state: string;
+  description: string;
+  created_at: string | null;
+}
+
+export interface PayoutBatchRow {
+  public_id: string;
+  status: string;
+  total: string;
+  items: number;
+  period_start: string;
+  period_end: string;
+}
+
+export interface PrivacyRow {
+  public_id: string;
+  type: string;
+  state: string;
+  assigned_to: number | null;
+  created_at: string | null;
+}
+
+export interface ReviewRow {
+  public_id: string;
+  overall: number;
+  comment: string | null;
+  direction: string;
+  created_at: string | null;
+}
+
+export interface TicketRow {
+  public_id: string;
+  subject: string;
+  category: string;
+  state: string;
+  created_at: string | null;
+}
+
+export interface CoverageRow {
+  region: string | null;
+  service_code: string;
+  is_active: boolean;
+  activation_state: string;
+  simulator_result: Record<string, unknown> | null;
+}
+
+export interface AuditRow {
+  event: string;
+  actor_role: string | null;
+  subject_type: string | null;
+  purpose: string | null;
+  created_at: string | null;
+  has_chain: boolean;
+}
+
+export interface NotificationRow {
+  public_id: string;
+  kind: string;
+  channel: string;
+  state: string;
+  created_at: string | null;
+}
+
+export const backOffice = {
+  refunds: () => call<{ data: RefundRow[] }>('/admin/finance/refunds'),
+  disputes: () => call<{ data: DisputeRow[] }>('/admin/finance/disputes'),
+  resolveDispute: (publicId: string, state: string, resolution: string) =>
+    call<{ dispute: { public_id: string; state: string } }>(`/admin/finance/disputes/${publicId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({ state, resolution }),
+    }),
+  approveRefund: (publicId: string, secondApproverPhone?: string) =>
+    call<{ refund: { public_id: string; state: string } }>(`/admin/finance/refunds/${publicId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ second_approver_phone: secondApproverPhone ?? null }),
+    }),
+  payoutBatches: () => call<{ data: PayoutBatchRow[] }>('/admin/finance/payout-batches'),
+  buildPayoutBatch: (periodStart: string, periodEnd: string) =>
+    call<{ batch: PayoutBatchRow }>('/admin/finance/payout-batches', {
+      method: 'POST',
+      body: JSON.stringify({ period_start: periodStart, period_end: periodEnd }),
+    }),
+  approvePayoutBatch: (publicId: string) =>
+    call<{ batch: { public_id: string; status: string } }>(`/admin/finance/payout-batches/${publicId}/approve`, {
+      method: 'POST',
+    }),
+  privacyRequests: () => call<{ data: PrivacyRow[] }>('/admin/privacy-requests'),
+  handlePrivacy: (publicId: string, state: string, resolution?: string) =>
+    call<{ request: { public_id: string; state: string } }>(`/admin/privacy-requests/${publicId}/handle`, {
+      method: 'POST',
+      body: JSON.stringify({ state, resolution }),
+    }),
+  reviews: () => call<{ data: ReviewRow[] }>('/admin/reviews'),
+  tickets: () => call<{ data: TicketRow[] }>('/admin/support-tickets'),
+  updateTicket: (publicId: string, state: string) =>
+    call<{ ticket: { public_id: string; state: string } }>(`/admin/support-tickets/${publicId}/update`, {
+      method: 'POST',
+      body: JSON.stringify({ state }),
+    }),
+  coverage: () => call<{ data: CoverageRow[] }>('/admin/coverage'),
+  simulateCoverage: (regionPublicId: string, serviceCode: string, minimum = 2, activate = false) =>
+    call<{ simulation: Record<string, unknown>; activated: boolean }>('/admin/coverage/simulate', {
+      method: 'POST',
+      body: JSON.stringify({ region_public_id: regionPublicId, service_code: serviceCode, minimum, activate }),
+    }),
+  auditEvents: () => call<{ data: AuditRow[]; chain_intact: boolean }>('/admin/audit-events'),
+  notifications: () => call<{ data: NotificationRow[] }>('/admin/notifications'),
+  retryNotification: (publicId: string) =>
+    call<{ dispatch: { public_id: string; state: string } }>(`/admin/notifications/${publicId}/retry`, {
+      method: 'POST',
+    }),
+  regions: () => call<{ data: Array<{ public_id: string; name_ar: string; name_en: string }> }>('/regions'),
+};

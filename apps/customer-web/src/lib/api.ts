@@ -257,7 +257,20 @@ export const api = {
   sendMessage: (bookingId: string, body: string) => request<{ message: { sender_role: string; body: string; created_at: string } }>(`/bookings/${bookingId}/conversation/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
 
   professionals: () => request<{ data: Array<{ public_id: string; display_name: string; profession?: string; years_experience_self_declared: number; experience_label: string; rating: number | null; review_count: number }> }>('/professionals', {}, false),
-  professional: (id: string) => request<{ professional: { public_id: string; display_name: string; profession?: string; years_experience_self_declared: number; rating: number | null; review_count: number; reviews: Array<{ overall: number; comment: string | null; created_at: string }> } }>(`/professionals/${id}`, {}, false),
+  professional: (id: string) =>
+    request<{
+      professional: {
+        public_id: string;
+        display_name: string;
+        profession?: string | null;
+        years_experience_self_declared: number;
+        experience_label?: string;
+        rating: number | null;
+        review_count: number;
+        status: string;
+        reviews: Array<{ overall: number; comment: string | null; created_at: string }>;
+      };
+    }>(`/professionals/${id}`, {}, false),
   privacyRequests: () => request<{ data: Array<{ public_id: string; type: string; state: string; created_at: string }> }>('/privacy-requests'),
   createPrivacyRequest: (type: string, description?: string) => request<{ request: { public_id: string; type: string; state: string } }>('/privacy-requests', { method: 'POST', body: JSON.stringify({ type, description }) }),
 
@@ -317,6 +330,38 @@ export const api = {
   confirmArrival: (visitId: string) => request<{ visit: any }>(`/visits/${visitId}/confirm-arrival`, { method: 'POST' }),
 
   completeVisit: (visitId: string) => request<{ visit: any }>(`/visits/${visitId}/complete`, { method: 'POST' }),
+
+  // --- in-visit procedure documentation and handover (#93, #142, T-038) ---
+  visitProcedures: (visitId: string) =>
+    request<{
+      data: Array<{
+        public_id: string;
+        code: string;
+        name_ar: string;
+        name_en: string;
+        notes: string | null;
+        minutes: number | null;
+        source: string;
+      }>;
+    }>(`/visits/${visitId}/procedures`),
+
+  addVisitProcedure: (visitId: string, payload: { code: string; name_ar: string; name_en: string; notes?: string; minutes?: number; source?: 'booked' | 'added' }) =>
+    request<{ procedure: { public_id: string } }>(`/visits/${visitId}/procedures`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  correctVisitProcedure: (visitId: string, procedureId: string, notes: string, reason: string) =>
+    request<{ procedure: { public_id: string }; original_preserved: boolean }>(
+      `/visits/${visitId}/procedures/${procedureId}/correct`,
+      { method: 'POST', body: JSON.stringify({ notes, reason }) },
+    ),
+
+  submitHandover: (visitId: string, summary: string, toProfessionalName?: string) =>
+    request<{ handover: { id: number } }>(`/visits/${visitId}/handover`, {
+      method: 'POST',
+      body: JSON.stringify({ summary, to_professional_name: toProfessionalName }),
+    }),
 
   submitReview: (bookingId: string, payload: { overall: number; comment?: string; cleanliness?: number; punctuality?: number; professionalism?: number; communication?: number }) =>
     request<{ review: { public_id: string; moderation_status: string } }>(`/bookings/${bookingId}/reviews`, {

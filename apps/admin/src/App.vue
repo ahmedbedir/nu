@@ -1,6 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { api, getToken, openOperationsStream, setToken, type Queues, type StreamEvent } from './lib/api';
+import {
+  api,
+  backOffice,
+  getToken,
+  openOperationsStream,
+  setToken,
+  type AuditRow,
+  type CoverageRow,
+  type DisputeRow,
+  type NotificationRow,
+  type PayoutBatchRow,
+  type PrivacyRow,
+  type Queues,
+  type RefundRow,
+  type ReviewRow,
+  type StreamEvent,
+  type TicketRow,
+} from './lib/api';
 
 type Locale = 'ar' | 'en';
 
@@ -114,7 +131,7 @@ async function loadQueues() {
   }
 }
 
-async function runQueueAction(action: () => ReturnType<typeof api.publishService>) {
+async function runQueueAction(action: () => Promise<{ ok: boolean; status: number; message?: string }>) {
   actionBusy.value = true;
   queueError.value = null;
   const res = await action();
@@ -138,6 +155,238 @@ async function suspend(publicId: string) {
 
 async function reviewCredential(publicId: string, verdict: 'approved' | 'rejected') {
   await runQueueAction(() => api.reviewCredential(publicId, verdict));
+}
+
+/* ---------- dedicated back-office sections ---------- */
+const refunds = ref<RefundRow[]>([]);
+const disputes = ref<DisputeRow[]>([]);
+const batches = ref<PayoutBatchRow[]>([]);
+const privacyRows = ref<PrivacyRow[]>([]);
+const reviewRows = ref<ReviewRow[]>([]);
+const ticketRows = ref<TicketRow[]>([]);
+const coverageRows = ref<CoverageRow[]>([]);
+const auditRows = ref<AuditRow[]>([]);
+const auditIntact = ref<boolean | null>(null);
+const notificationRows = ref<NotificationRow[]>([]);
+const regionRows = ref<Array<{ public_id: string; name_ar: string; name_en: string }>>([]);
+
+const sectionBusy = ref(false);
+const sectionError = ref<string | null>(null);
+const sectionNotice = ref<string | null>(null);
+
+const payoutStart = ref('');
+const payoutEnd = ref('');
+const coverageRegion = ref('');
+const coverageService = ref('');
+const coverageMinimum = ref(2);
+const coverageActivate = ref(false);
+
+const sectionTitle = computed(() => nav.value.find((n) => n.id === active.value)?.label ?? '');
+const sectionCount = computed(() => {
+  switch (active.value) {
+    case 'finance': return String(refunds.value.length + disputes.value.length + batches.value.length);
+    case 'privacy': return String(privacyRows.value.length);
+    case 'reviews': return String(reviewRows.value.length);
+    case 'support': return String(ticketRows.value.length);
+    case 'coverage': return String(coverageRows.value.length);
+    case 'audit': return String(auditRows.value.length);
+    case 'notifications': return String(notificationRows.value.length);
+    case 'catalog': return queues.value?.catalog ? String(queues.value.catalog.draft) : '0';
+    case 'providers': return queues.value?.credentials ? String(queues.value.credentials.pending) : '0';
+    default: return '';
+  }
+});
+
+function note(message: string) {
+  sectionNotice.value = message;
+  window.setTimeout(() => {
+    if (sectionNotice.value === message) sectionNotice.value = null;
+  }, 4000);
+}
+
+function describeError(status: number, message?: string): string {
+  if (status === 403) return t('لا تملك صلاحية لهذا القسم', 'You lack permission for this section');
+  if (status === 0) return t('تعذر الاتصال بالخادم', 'Could not reach the server');
+  return message || t('تعذر تنفيذ الإجراء', 'Could not complete the action');
+}
+
+async function selectSection(id: string) {
+  active.value = id;
+  sectionError.value = null;
+  sectionNotice.value = null;
+  await loadSection(id);
+}
+
+async function loadSection(id: string) {
+  if (id === 'bookings') return;
+
+  if (id === 'ops') {
+    await loadQueues();
+    return;
+  }
+
+  if (id === 'catalog' || id === 'providers') {
+    await loadQueues();
+    return;
+  }
+
+  sectionBusy.value = true;
+  sectionError.value = null;
+
+  if (id === 'finance') {
+    const [r, d, b] = await Promise.all([
+      backOffice.refunds(),
+      backOffice.disputes(),
+      backOffice.payoutBatches(),
+    ]);
+    const failed = [r, d, b].find((x) => !x.ok);
+    if (failed) sectionError.value = describeError(failed.status, failed.message);
+    refunds.value = r.data?.data ?? [];
+    disputes.value = d.data?.data ?? [];
+    batches.value = b.data?.data ?? [];
+  } else if (id === 'privacy') {
+    const res = await backOffice.privacyRequests();
+    if (!res.ok) sectionError.value = describeError(res.status, res.message);
+    privacyRows.value = res.data?.data ?? [];
+  } else if (id === 'reviews') {
+    const res = await backOffice.reviews();
+    if (!res.ok) sectionError.value = describeError(res.status, res.message);
+    reviewRows.value = res.data?.data ?? [];
+  } else if (id === 'support') {
+    const res = await backOffice.tickets();
+    if (!res.ok) sectionError.value = describeError(res.status, res.message);
+    ticketRows.value = res.data?.data ?? [];
+  } else if (id === 'coverage') {
+    const [c, reg] = await Promise.all([backOffice.coverage(), backOffice.regions()]);
+    if (!c.ok) sectionError.value = describeError(c.status, c.message);
+    coverageRows.value = c.data?.data ?? [];
+    regionRows.value = reg.data?.data ?? [];
+    if (!coverageRegion.value && regionRows.value.length) {
+      coverageRegion.value = regionRows.value[0].public_id;
+    }
+  } else if (id === 'audit') {
+    const res = await backOffice.auditEvents();
+    if (!res.ok) sectionError.value = describeError(res.status, res.message);
+    auditRows.value = res.data?.data ?? [];
+    auditIntact.value = res.ok ? (res.data?.chain_intact ?? null) : null;
+  } else if (id === 'notifications') {
+    const res = await backOffice.notifications();
+    if (!res.ok) sectionError.value = describeError(res.status, res.message);
+    notificationRows.value = res.data?.data ?? [];
+  }
+
+  sectionBusy.value = false;
+}
+
+async function withSection(
+  action: () => Promise<{ ok: boolean; status: number; message?: string }>,
+  success: string,
+) {
+  sectionBusy.value = true;
+  sectionError.value = null;
+  const res = await action();
+  sectionBusy.value = false;
+  if (!res.ok) {
+    sectionError.value = describeError(res.status, res.message);
+    return;
+  }
+  note(success);
+  await loadSection(active.value);
+}
+
+async function approveRefund(row: RefundRow) {
+  let second: string | undefined;
+  if (row.requires_second_approver) {
+    const phone = window.prompt(
+      t('رقم هاتف المعتمد الثاني (مطلوب فوق ٥٠٠ ج.م.)', 'Second approver phone (required above EGP 500)'),
+    );
+    if (!phone) return;
+    second = phone;
+  }
+  await withSection(
+    () => backOffice.approveRefund(row.public_id, second),
+    t('تم اعتماد الاسترداد', 'Refund approved'),
+  );
+}
+
+async function resolveDispute(row: DisputeRow) {
+  const state = window.prompt(
+    t('الحالة الجديدة: investigating / resolved / escalated', 'New state: investigating / resolved / escalated'),
+    'resolved',
+  );
+  if (!state) return;
+  const resolution = window.prompt(t('نص القرار', 'Resolution note'));
+  if (!resolution) return;
+  await withSection(
+    () => backOffice.resolveDispute(row.public_id, state, resolution),
+    t('تم تحديث النزاع', 'Dispute updated'),
+  );
+}
+
+async function buildBatch() {
+  if (!payoutStart.value || !payoutEnd.value) {
+    sectionError.value = t('حدد بداية ونهاية الفترة', 'Choose the period start and end');
+    return;
+  }
+  await withSection(
+    () => backOffice.buildPayoutBatch(payoutStart.value, payoutEnd.value),
+    t('تم إنشاء دفعة الصرف', 'Payout batch created'),
+  );
+}
+
+async function approveBatch(row: PayoutBatchRow) {
+  await withSection(
+    () => backOffice.approvePayoutBatch(row.public_id),
+    t('تم اعتماد دفعة الصرف', 'Payout batch approved'),
+  );
+}
+
+async function handlePrivacy(row: PrivacyRow, state: string) {
+  const resolution = window.prompt(t('ملاحظة المعالجة (اختياري)', 'Handling note (optional)')) ?? undefined;
+  await withSection(
+    () => backOffice.handlePrivacy(row.public_id, state, resolution),
+    t('تم تحديث طلب الخصوصية', 'Privacy request updated'),
+  );
+}
+
+async function moderate(row: ReviewRow, verdict: 'approved' | 'rejected') {
+  await withSection(
+    () => api.moderateReview(row.public_id, verdict),
+    t('تم تحديث حالة التقييم', 'Review moderation saved'),
+  );
+}
+
+async function updateTicket(row: TicketRow, state: string) {
+  await withSection(
+    () => backOffice.updateTicket(row.public_id, state),
+    t('تم تحديث تذكرة الدعم', 'Support ticket updated'),
+  );
+}
+
+async function runCoverageSimulation() {
+  if (!coverageRegion.value || !coverageService.value) {
+    sectionError.value = t('اختر المنطقة وأدخل رمز الخدمة', 'Pick a region and enter a service code');
+    return;
+  }
+  await withSection(
+    () =>
+      backOffice.simulateCoverage(
+        coverageRegion.value,
+        coverageService.value,
+        coverageMinimum.value,
+        coverageActivate.value,
+      ),
+    coverageActivate.value
+      ? t('تمت محاكاة التغطية وتفعيلها عند كفاية العرض', 'Coverage simulated and activated when supply suffices')
+      : t('تمت المحاكاة دون تفعيل', 'Simulated without activation'),
+  );
+}
+
+async function retryDispatch(row: NotificationRow) {
+  await withSection(
+    () => backOffice.retryNotification(row.public_id),
+    t('أُعيد إدراج الإشعار في الطابور', 'Notification re-queued'),
+  );
 }
 
 function signOut() {
@@ -174,7 +423,12 @@ const nav = computed(() => [
   { id: 'providers', label: ar.value ? 'الممارسون' : 'Professionals', icon: 'badge' },
   { id: 'catalog', label: ar.value ? 'كتالوج الخدمات' : 'Service catalog', icon: 'list' },
   { id: 'finance', label: ar.value ? 'المالية' : 'Finance', icon: 'coins' },
+  { id: 'privacy', label: ar.value ? 'الخصوصية' : 'Privacy', icon: 'lock' },
+  { id: 'reviews', label: ar.value ? 'التقييمات' : 'Reviews', icon: 'star' },
+  { id: 'support', label: ar.value ? 'الدعم' : 'Support', icon: 'help' },
+  { id: 'coverage', label: ar.value ? 'التغطية' : 'Coverage', icon: 'map' },
   { id: 'audit', label: ar.value ? 'التدقيق' : 'Audit trail', icon: 'shield' },
+  { id: 'notifications', label: ar.value ? 'الإشعارات' : 'Notifications', icon: 'bell' },
 ]);
 const active = ref('ops');
 
@@ -252,7 +506,7 @@ function t(arText: string, enText: string) {
             v-for="item in nav"
             :key="item.id"
             :class="['side-link', { active: active === item.id }]"
-            @click="active = item.id"
+            @click="selectSection(item.id)"
           >
             <span class="side-dot" aria-hidden="true" />
             {{ item.label }}
@@ -362,61 +616,241 @@ function t(arText: string, enText: string) {
           </section>
         </div>
 
-        <!-- Back-office queues: catalog, credentials, finance -->
+        <!-- Back-office: dedicated sections, each wired to real actions -->
         <section v-if="active !== 'ops'" class="panel">
           <header class="panel-head">
-            <h2>{{ t('طوابير العمل', 'Work queues') }}</h2>
-            <span class="panel-tag">{{ active }}</span>
+            <h2>{{ sectionTitle }}</h2>
+            <span class="panel-tag">{{ sectionCount }}</span>
           </header>
 
-          <p v-if="queueError" class="queue-error">{{ queueError }}</p>
+          <p v-if="sectionError" class="queue-error" role="alert">{{ sectionError }}</p>
+          <p v-else-if="sectionNotice" class="queue-note ok">{{ sectionNotice }}</p>
 
-          <template v-else-if="queues">
-            <div v-if="active === 'catalog' && queues.catalog" class="queue-block">
-              <p class="queue-meta">
-                {{ t('مسودات وموقوفة', 'Draft & suspended') }}: <b>{{ queues.catalog.draft }}</b> ·
-                {{ t('منشورة', 'Published') }}: <b>{{ queues.catalog.published }}</b>
-              </p>
-              <ul v-if="queues.catalog.items.length" class="queue-list">
-                <li v-for="item in queues.catalog.items" :key="item.public_id">
-                  <span class="queue-name">{{ item.name_ar }} <code>{{ item.code }}</code></span>
-                  <span class="queue-actions">
-                    <button :disabled="actionBusy" @click="publish(item.public_id)">{{ t('نشر', 'Publish') }}</button>
-                    <button v-if="item.status === 'published'" :disabled="actionBusy" class="danger" @click="suspend(item.public_id)">{{ t('تعليق', 'Suspend') }}</button>
-                  </span>
-                </li>
-              </ul>
-              <p v-else class="queue-empty">{{ t('لا توجد خدمات بانتظار الاعتماد', 'No services awaiting approval') }}</p>
+          <!-- ---------------- catalog ---------------- -->
+          <div v-if="active === 'catalog' && queues?.catalog" class="queue-block">
+            <p class="queue-meta">
+              {{ t('مسودات وموقوفة', 'Draft & suspended') }}: <b>{{ queues.catalog.draft }}</b> ·
+              {{ t('منشورة', 'Published') }}: <b>{{ queues.catalog.published }}</b>
+            </p>
+            <ul v-if="queues.catalog.items.length" class="queue-list">
+              <li v-for="item in queues.catalog.items" :key="item.public_id">
+                <span class="queue-name">{{ item.name_ar }} <code>{{ item.code }}</code></span>
+                <span class="queue-actions">
+                  <button :disabled="actionBusy" @click="publish(item.public_id)">{{ t('نشر', 'Publish') }}</button>
+                  <button v-if="item.status === 'published'" :disabled="actionBusy" class="danger" @click="suspend(item.public_id)">{{ t('تعليق', 'Suspend') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد خدمات بانتظار الاعتماد', 'No services awaiting approval') }}</p>
+          </div>
+
+          <!-- ---------------- providers ---------------- -->
+          <div v-else-if="active === 'providers' && queues?.credentials" class="queue-block">
+            <p class="queue-meta">{{ t('بانتظار المراجعة', 'Pending review') }}: <b>{{ queues.credentials.pending }}</b></p>
+            <ul v-if="queues.credentials.items.length" class="queue-list">
+              <li v-for="item in queues.credentials.items" :key="item.public_id">
+                <span class="queue-name">{{ item.title }} · {{ item.profile ?? '—' }}</span>
+                <span class="queue-actions">
+                  <button :disabled="actionBusy" @click="reviewCredential(item.public_id, 'approved')">{{ t('اعتماد', 'Approve') }}</button>
+                  <button :disabled="actionBusy" class="danger" @click="reviewCredential(item.public_id, 'rejected')">{{ t('رفض', 'Reject') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد تراخيص بانتظار المراجعة', 'No credentials awaiting review') }}</p>
+          </div>
+
+          <!-- ---------------- bookings ---------------- -->
+          <div v-else-if="active === 'bookings'" class="queue-block">
+            <p class="queue-note">
+              {{ t('تصل أحداث الحجز والزيارة مباشرة عبر غرفة العمليات. هذا القسم لا يعرض بيانات ثابتة حتى لا تبدو قديمة على أنها لحظية.',
+                   'Booking and visit events arrive through the operations room. This section shows no static rows so stale data is never mistaken for live state.') }}
+            </p>
+            <button class="queue-actions-link" @click="selectSection('ops')">{{ t('العودة إلى غرفة العمليات', 'Back to the operations room') }}</button>
+          </div>
+
+          <!-- ---------------- finance ---------------- -->
+          <div v-else-if="active === 'finance'" class="queue-block">
+            <div class="queue-cards three">
+              <div><span>{{ t('طلبات استرداد', 'Refund requests') }}</span><b>{{ refunds.length }}</b></div>
+              <div><span>{{ t('نزاعات', 'Disputes') }}</span><b>{{ disputes.length }}</b></div>
+              <div><span>{{ t('دفعات صرف', 'Payout batches') }}</span><b>{{ batches.length }}</b></div>
             </div>
 
-            <div v-else-if="active === 'providers' && queues.credentials" class="queue-block">
-              <p class="queue-meta">{{ t('بانتظار المراجعة', 'Pending review') }}: <b>{{ queues.credentials.pending }}</b></p>
-              <ul v-if="queues.credentials.items.length" class="queue-list">
-                <li v-for="item in queues.credentials.items" :key="item.public_id">
-                  <span class="queue-name">{{ item.title }} · {{ item.profile ?? '—' }}</span>
-                  <span class="queue-actions">
-                    <button :disabled="actionBusy" @click="reviewCredential(item.public_id, 'approved')">{{ t('اعتماد', 'Approve') }}</button>
-                    <button :disabled="actionBusy" class="danger" @click="reviewCredential(item.public_id, 'rejected')">{{ t('رفض', 'Reject') }}</button>
-                  </span>
-                </li>
-              </ul>
-              <p v-else class="queue-empty">{{ t('لا توجد تراخيص بانتظار المراجعة', 'No credentials awaiting review') }}</p>
-            </div>
+            <h3 class="sub-head">{{ t('طلبات الاسترداد', 'Refund requests') }}</h3>
+            <ul v-if="refunds.length" class="queue-list">
+              <li v-for="row in refunds" :key="row.public_id">
+                <span class="queue-name">
+                  <b>{{ row.amount }}</b> EGP · {{ row.method }} · <code>{{ row.state }}</code>
+                  <span v-if="row.requires_second_approver" class="chip-warn">{{ t('موافقة ثانية', 'Second approver') }}</span>
+                </span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy || row.state !== 'requested'" @click="approveRefund(row)">{{ t('اعتماد', 'Approve') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد استردادات معلقة', 'No pending refunds') }}</p>
 
-            <div v-else-if="active === 'finance' && queues.finance" class="queue-block">
-              <div class="queue-cards">
-                <div><span>{{ t('استردادات معلقة', 'Refunds pending') }}</span><b>{{ queues.finance.refunds_pending }}</b></div>
-                <div><span>{{ t('نزاعات مفتوحة', 'Open disputes') }}</span><b>{{ queues.finance.disputes_open }}</b></div>
-              </div>
-              <p class="queue-note">{{ t('اعتماد الاسترداد يتطلب صلاحية المدير المالي وموافقة ثانية فوق ٥٠٠ ج.م.', 'Refund approval requires finance permission and a second approver above EGP 500.') }}</p>
-            </div>
+            <h3 class="sub-head">{{ t('النزاعات المالية', 'Financial disputes') }}</h3>
+            <ul v-if="disputes.length" class="queue-list">
+              <li v-for="row in disputes" :key="row.public_id">
+                <span class="queue-name">{{ row.category }} · <code>{{ row.state }}</code> · {{ row.description }}</span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy || row.state === 'resolved'" @click="resolveDispute(row)">{{ t('معالجة', 'Resolve') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد نزاعات', 'No disputes') }}</p>
 
-            <div v-else class="queue-block">
-              <p class="queue-empty">{{ t('لا توجد بيانات لهذا القسم بعد.', 'No data for this section yet.') }}</p>
+            <h3 class="sub-head">{{ t('دفعات الصرف', 'Payout batches') }}</h3>
+            <div class="inline-form">
+              <input v-model="payoutStart" type="date" :aria-label="t('بداية الفترة', 'Period start')" />
+              <input v-model="payoutEnd" type="date" :aria-label="t('نهاية الفترة', 'Period end')" />
+              <button :disabled="sectionBusy" @click="buildBatch">{{ t('إنشاء دفعة', 'Build batch') }}</button>
             </div>
-          </template>
+            <ul v-if="batches.length" class="queue-list">
+              <li v-for="row in batches" :key="row.public_id">
+                <span class="queue-name">
+                  {{ row.period_start }} → {{ row.period_end }} · <b>{{ row.total }}</b> EGP ·
+                  {{ row.items }} {{ t('بند', 'items') }} · <code>{{ row.status }}</code>
+                </span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy || row.status !== 'built'" @click="approveBatch(row)">{{ t('اعتماد', 'Approve') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد دفعات صرف', 'No payout batches') }}</p>
 
-          <p v-else class="queue-empty">{{ t('جارٍ التحميل…', 'Loading…') }}</p>
+            <p class="queue-note">
+              {{ t('اعتماد الاسترداد يتطلب صلاحية المدير المالي وموافقة ثانية فوق ٥٠٠ ج.م. ولا يعتمد المستخدم طلبه بنفسه.',
+                   'Refund approval requires finance permission and a second approver above EGP 500, and no one approves their own request.') }}
+            </p>
+          </div>
+
+          <!-- ---------------- privacy ---------------- -->
+          <div v-else-if="active === 'privacy'" class="queue-block">
+            <ul v-if="privacyRows.length" class="queue-list">
+              <li v-for="row in privacyRows" :key="row.public_id">
+                <span class="queue-name">{{ row.type }} · <code>{{ row.state }}</code></span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy" @click="handlePrivacy(row, 'reviewing')">{{ t('قيد المراجعة', 'Reviewing') }}</button>
+                  <button :disabled="sectionBusy" @click="handlePrivacy(row, 'fulfilled')">{{ t('تنفيذ', 'Fulfil') }}</button>
+                  <button :disabled="sectionBusy" class="danger" @click="handlePrivacy(row, 'rejected')">{{ t('رفض', 'Reject') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد طلبات خصوصية', 'No privacy requests') }}</p>
+            <p class="queue-note">
+              {{ t('كل معالجة تُسجَّل في سجل التدقيق مع هوية الموظف ووقت الإجراء.',
+                   'Every handling step is written to the audit trail with the staff identity and timestamp.') }}
+            </p>
+          </div>
+
+          <!-- ---------------- reviews ---------------- -->
+          <div v-else-if="active === 'reviews'" class="queue-block">
+            <ul v-if="reviewRows.length" class="queue-list">
+              <li v-for="row in reviewRows" :key="row.public_id">
+                <span class="queue-name">
+                  <b>{{ row.overall }}/5</b> · {{ row.direction }} — {{ row.comment || t('بدون تعليق', 'No comment') }}
+                </span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy" @click="moderate(row, 'approved')">{{ t('نشر', 'Publish') }}</button>
+                  <button :disabled="sectionBusy" class="danger" @click="moderate(row, 'rejected')">{{ t('رفض', 'Reject') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد تقييمات بانتظار المراجعة', 'No reviews awaiting moderation') }}</p>
+          </div>
+
+          <!-- ---------------- support ---------------- -->
+          <div v-else-if="active === 'support'" class="queue-block">
+            <ul v-if="ticketRows.length" class="queue-list">
+              <li v-for="row in ticketRows" :key="row.public_id">
+                <span class="queue-name">{{ row.subject }} · {{ row.category }} · <code>{{ row.state }}</code></span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy" @click="updateTicket(row, 'in_progress')">{{ t('قيد المعالجة', 'In progress') }}</button>
+                  <button :disabled="sectionBusy" @click="updateTicket(row, 'resolved')">{{ t('حل', 'Resolve') }}</button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد تذاكر دعم', 'No support tickets') }}</p>
+          </div>
+
+          <!-- ---------------- coverage ---------------- -->
+          <div v-else-if="active === 'coverage'" class="queue-block">
+            <div class="inline-form">
+              <select v-model="coverageRegion" :aria-label="t('المنطقة', 'Region')">
+                <option v-for="r in regionRows" :key="r.public_id" :value="r.public_id">
+                  {{ ar ? r.name_ar : r.name_en }}
+                </option>
+              </select>
+              <input v-model="coverageService" type="text" :placeholder="t('رمز الخدمة', 'Service code')" />
+              <input v-model.number="coverageMinimum" type="number" min="1" max="50" class="narrow"
+                     :aria-label="t('الحد الأدنى للعرض', 'Minimum supply')" />
+              <label class="inline-check">
+                <input v-model="coverageActivate" type="checkbox" />
+                {{ t('تفعيل عند الكفاية', 'Activate when sufficient') }}
+              </label>
+              <button :disabled="sectionBusy" @click="runCoverageSimulation">{{ t('محاكاة', 'Simulate') }}</button>
+            </div>
+            <ul v-if="coverageRows.length" class="queue-list">
+              <li v-for="(row, i) in coverageRows" :key="`${row.service_code}-${i}`">
+                <span class="queue-name">
+                  {{ row.region || '—' }} · {{ row.service_code }} · <code>{{ row.activation_state }}</code>
+                </span>
+                <span class="queue-actions">
+                  <span class="chip-ok" v-if="row.is_active">{{ t('مفعّلة', 'Active') }}</span>
+                  <span class="chip-muted" v-else>{{ t('غير مفعّلة', 'Inactive') }}</span>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد سياسات تغطية بعد', 'No coverage policies yet') }}</p>
+            <p class="queue-note">
+              {{ t('لا تُفعَّل التغطية إلا بعد إثبات كفاية العرض في المنطقة والخدمة المحددتين.',
+                   'Coverage is activated only after sufficient supply is demonstrated for that region and service.') }}
+            </p>
+          </div>
+
+          <!-- ---------------- audit ---------------- -->
+          <div v-else-if="active === 'audit'" class="queue-block">
+            <p class="queue-meta">
+              {{ t('سلامة سلسلة التجزئة', 'Hash-chain integrity') }}:
+              <b v-if="auditIntact === true" class="state-ok">{{ t('سليمة', 'Intact') }}</b>
+              <b v-else-if="auditIntact === false" class="state-bad">{{ t('مخترقة', 'Broken') }}</b>
+              <b v-else class="state-muted">{{ t('غير معروفة', 'Unknown') }}</b>
+            </p>
+            <ul v-if="auditRows.length" class="queue-list scroll">
+              <li v-for="(row, i) in auditRows" :key="`${row.event}-${i}`">
+                <span class="queue-name">
+                  <code>{{ row.event }}</code> · {{ row.subject_type || '—' }} · {{ row.purpose || '—' }}
+                </span>
+                <span class="queue-actions">
+                  <span class="chip-muted">{{ row.actor_role || '—' }}</span>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد أحداث تدقيق لعرضها', 'No audit events to show') }}</p>
+          </div>
+
+          <!-- ---------------- notifications ---------------- -->
+          <div v-else-if="active === 'notifications'" class="queue-block">
+            <ul v-if="notificationRows.length" class="queue-list">
+              <li v-for="row in notificationRows" :key="row.public_id">
+                <span class="queue-name">{{ row.kind }} · {{ row.channel }} · <code>{{ row.state }}</code></span>
+                <span class="queue-actions">
+                  <button :disabled="sectionBusy || !['failed', 'queued'].includes(row.state)" @click="retryDispatch(row)">
+                    {{ t('إعادة إرسال', 'Retry') }}
+                  </button>
+                </span>
+              </li>
+            </ul>
+            <p v-else class="queue-empty">{{ t('لا توجد إشعارات', 'No notifications') }}</p>
+            <p class="queue-note">
+              {{ t('القنوات الخارجية تعمل عبر محوّلات صريحة؛ إعادة المحاولة لا تعني أن التسليم تم.',
+                   'External channels run through explicit adapters; a retry does not mean delivery succeeded.') }}
+            </p>
+          </div>
+
+          <p v-else-if="!queues" class="queue-empty">{{ t('جارٍ التحميل…', 'Loading…') }}</p>
         </section>
 
         <section class="panel">
@@ -584,6 +1018,29 @@ function t(arText: string, enText: string) {
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 .dot.ok { background: var(--success-500); }
 .dot.warn { background: #e5a33c; }
+
+.queue-cards.three { grid-template-columns: repeat(3, 1fr); }
+.sub-head { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: var(--navy); }
+.queue-note.ok { color: var(--success-600); background: var(--success-50); border-radius: 8px; padding: 8px 11px; }
+.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inline-form input,
+.inline-form select { border: 1px solid var(--neutral-200); border-radius: 8px; padding: 6px 10px;
+  font-size: 12px; background: #fff; color: var(--navy); }
+.inline-form input.narrow { width: 74px; }
+.inline-form button,
+.queue-actions-link { border: 1px solid var(--neutral-200); background: #fff; border-radius: 8px;
+  padding: 6px 12px; font-size: 11px; font-weight: 600; color: var(--brand-700); }
+.inline-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--neutral-600); }
+.chip-warn,
+.chip-ok,
+.chip-muted { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 2px 8px; margin-inline-start: 6px; }
+.chip-warn { color: var(--coral-600); background: var(--coral-50); }
+.chip-ok { color: var(--success-600); background: var(--success-50); }
+.chip-muted { color: var(--neutral-500); background: var(--neutral-100); }
+.state-ok { color: var(--success-600); }
+.state-bad { color: var(--coral-600); }
+.state-muted { color: var(--neutral-400); }
+.queue-list.scroll { max-height: 320px; overflow-y: auto; }
 
 @media (max-width: 900px) {
   .shell { flex-direction: column; }

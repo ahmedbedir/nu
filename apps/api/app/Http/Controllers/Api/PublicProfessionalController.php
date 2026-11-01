@@ -27,7 +27,10 @@ class PublicProfessionalController extends Controller
     {
         if ($professional->status !== 'active') abort(404);
 
-        $professional->load('profession');
+        $professional
+            ->load('profession')
+            ->loadAvg(['reviews as rating' => fn ($q) => $q->where('moderation_status', 'approved')], 'overall')
+            ->loadCount(['reviews as review_count' => fn ($q) => $q->where('moderation_status', 'approved')]);
 
         return response()->json(['professional' => $this->present($professional) + [
             'reviews' => Review::query()

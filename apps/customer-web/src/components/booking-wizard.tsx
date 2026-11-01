@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { api, getToken, type AddressItem, type PatientItem, type ServiceItem } from '@/lib/api';
+import { DispatchRadar } from '@/components/dispatch-radar';
 import type { Locale } from '@/lib/i18n';
 import type { Dictionary } from '@/messages/ar';
 
@@ -47,6 +48,7 @@ export function BookingWizard({ locale, dict, service }: { locale: Locale; dict:
   const [addressId, setAddressId] = useState('');
   const [gender, setGender] = useState<'female' | 'male'>('female');
   const [bookingId, setBookingId] = useState('');
+  const [match, setMatch] = useState<{ candidates: number; offers: number }>({ candidates: 0, offers: 0 });
   const [quote, setQuote] = useState<{ id: number; version: number; total: string; currency: string; lines: any[] } | null>(null);
   const [error, setError] = useState<{ message: string; code?: string; details?: any } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,6 +110,10 @@ export function BookingWizard({ locale, dict, service }: { locale: Locale; dict:
     setBookingId(result.data.booking.public_id);
     const search = await api.searchBooking(result.data.booking.public_id);
     if (!search.ok) { setBusy(false); setStage('details'); setError(search); return; }
+    setMatch({
+      candidates: search.data.candidates ?? 0,
+      offers: search.data.wave?.offers?.length ?? 0,
+    });
     if (search.data.booking.state === 'no_match') { setBusy(false); setStage('details'); setError({ message: t.noMatch, code: 'no_match' }); return; }
 
     // A customer cannot see a final quote until a qualified provider accepts.
@@ -166,8 +172,13 @@ export function BookingWizard({ locale, dict, service }: { locale: Locale; dict:
       {stage === 'details' && <section className="card p-6"><h2 className="text-lg font-bold text-navy">{ar ? 'تفاصيل الطلب' : 'Request details'}</h2><div className="mt-5"><label className="label">{t.gender}</label><div className="grid gap-3 sm:grid-cols-2"><button type="button" onClick={() => setGender('female')} className={`rounded-xl border p-4 text-start ${gender === 'female' ? 'border-brand-500 bg-brand-50' : 'border-neutral-200'}`}>{t.female}</button><button type="button" onClick={() => setGender('male')} className={`rounded-xl border p-4 text-start ${gender === 'male' ? 'border-brand-500 bg-brand-50' : 'border-neutral-200'}`}>{t.male}</button></div></div><div className="mt-6 rounded-xl bg-neutral-50 p-4 text-sm text-neutral-600">{ar ? 'سيتم إرسال الطلب فقط لممارسين مؤهلين لهذه الخدمة وفي نطاق العنوان.' : 'The request will only reach professionals qualified for this service and area.'}</div><div className="mt-6 flex gap-3"><button type="button" onClick={() => setStage('address')} className="btn-secondary">{t.back}</button><button type="button" onClick={createBooking} className="btn-primary">{t.search}</button></div></section>}
 
       {(stage === 'search' || stage === 'waiting') && (
-        <section className="card p-12 text-center">
-          <div className="mx-auto h-12 w-12 animate-pulse rounded-full bg-brand-100" />
+        <section className="card p-6 text-center">
+          <DispatchRadar
+            locale={locale}
+            stage={stage === 'search' ? 'search' : 'waiting'}
+            candidates={match.candidates}
+            offers={match.offers}
+          />
           <h2 className="mt-5 text-lg font-bold text-navy">{stage === 'search' ? t.searching : t.waitingTitle}</h2>
           <p className="mt-2 text-sm text-neutral-500">
             {stage === 'search' ? t.searchingBody : t.waitingBody}

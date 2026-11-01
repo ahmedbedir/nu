@@ -1,9 +1,9 @@
 # HomeCare Egypt — Final Completion Report
 
-**Date:** 2026-10-27
+**Date:** 2026-11-01
 **Scope:** Web/API/Admin closure before mobile
 **Repository:** `D:\nu`
-**Latest verified API result:** **122 passed / 401 assertions / 0 failed**
+**Latest verified API result:** **123 passed / 405 assertions / 0 failed**
 
 > Evidence-based report. External integrations and legal approvals are not marked
 > complete when they were not executed or signed.
@@ -16,12 +16,12 @@ Flutter SDK is not installed in this environment.
 
 | Area | Status | Evidence |
 |---|---:|---|
-| Backend/domain/API | ~90% | 95 API routes, domain services, lifecycle flows, typed errors |
+| Backend/domain/API | ~92% | 96 API routes, domain services, lifecycle flows, typed errors |
 | Database/schema | ~95% | additive `hc_` schema, isolated `nu_test`, guarded migrations |
-| Customer web | ~90% | Next build passes; Arabic/English; full booking lifecycle |
-| Provider web mode | ~85% | onboarding, credentials, presence, offers, visits, wallet |
-| Admin web | ~85% | operations SSE, queues, catalog, credential, finance/ops actions |
-| Automated verification | ~70% of locally executable scope | 122 tests / 401 assertions, HTTP smoke, builds |
+| Customer web | ~94% | Next build and typecheck pass; bilingual booking, profile, radar, map and provider documentation surfaces |
+| Provider web mode | ~91% | onboarding, credentials, presence, offers, visits, procedures and handover |
+| Admin web | ~93% | operations SSE plus dedicated finance, privacy, reviews, support, coverage, audit and notification panels |
+| Automated verification | ~75% of locally executable scope | 123 tests / 405 assertions, HTTP smoke, typechecks and builds |
 | Stitch integration | ~85% of usable flows | `docs/SCREEN_INVENTORY.md` per screen |
 | Technical staging readiness | ~85% | CI, env examples, migration guard, deployment docs |
 | Public production readiness | not closed | external vendors and sign-offs remain |
@@ -87,15 +87,16 @@ passing local suite as a public medical launch approval.
 
 ### Customer web routes
 `/{locale}`, `/login`, `/services`, `/patients`, `/book/[serviceId]`, `/visits`,
-`/visits/[visitId]`, `/invoices`, `/subscriptions`, `/support`, `/sos`, `/consent`,
-`/provider`, `/provider/onboarding` — each in `ar` and `en`.
+`/visits/[visitId]`, `/professionals/[id]`, `/invoices`, `/subscriptions`, `/support`, `/sos`, `/consent`,
+`/provider`, `/provider/onboarding`, `/provider/visits/[visitId]` — each in `ar` and `en`.
 
 Real booking flow: patient → visit address → professional gender → clinical screening →
 dispatch → wait for acceptance → quote → customer confirmation.
 
 ### Admin web
 Staff OTP sign-in, staff-only API gate, operations SSE stream, SOS strip, event stream,
-catalog queue with publish/suspend, credential review queue, finance and operations queues.
+catalog and credential queues, plus dedicated finance actions, privacy handling, review moderation,
+support updates, coverage simulation, audit-chain explorer and notification retry controls.
 
 ### Design integration
 Arabic RTL and English LTR with the shared medical palette. `docs/SCREEN_INVENTORY.md`
@@ -104,10 +105,12 @@ maps every supplied Stitch screen; static demo HTML is never shipped as producti
 ## 4. Verification evidence
 
 ```text
-API tests:      122 passed / 401 assertions / 0 failed
-HTTP smoke:     13 / 13 PASS
-Customer build: PASS (28 routes)
-Admin build:    PASS
+API tests:        123 passed / 405 assertions / 0 failed
+Customer tsc:     PASS
+Customer build:   PASS (32 route variants, including profile/procedures)
+Admin vue-tsc:    PASS
+Admin build:      PASS
+HTTP smoke:       13 / 13 PASS (previously verified)
 ```
 
 Coverage includes OTP/IDOR, delegation scope, credential eligibility, dispatch TTL and
@@ -127,15 +130,11 @@ does not fake delivery or production provider data.
 
 ## 5. Remaining local work
 
-1. Admin finance screen: refund/dispute approval actions, not only queue data.
-2. Dedicated admin pages for privacy, audit, coverage and notifications.
-3. Dedicated customer professional-detail route.
-4. Dispatch radar visual and live map are not implemented (waiting state only).
-5. Provider procedure screen is API-complete but has no dedicated screen.
-6. Recurrence and shift UI incomplete.
-7. Rating moderation and support escalation screens.
-8. Customer payment action not connected to a gateway.
-9. Additional typed error coverage for non-public worker paths.
+1. Recurrence and shift UI remain incomplete.
+2. Customer payment action is not connected to a real gateway.
+3. Additional typed error coverage is still desirable for non-public worker paths.
+4. Real map-provider integration remains gated; the current radar/map surfaces are explicitly schematic.
+5. Flutter SDK/mobile build and device QA remain unavailable in this environment.
 
 ## 6. External-only blockers
 

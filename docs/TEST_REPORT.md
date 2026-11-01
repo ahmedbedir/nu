@@ -191,3 +191,20 @@ Also verified in this run:
 | DDL is non-transactional in MariaDB | partial tables after a failed migration | migrations re-run from a cleaned, verified-empty state |
 | `ST_Distance_Sphere` works | Cairo→Giza probe returned 4884.55 m | used behind the `GeoDistance` contract (ADR-002) |
 | Generated-column UNIQUE works | `hc_booking_holds.active_key` created | basis of the single-winner guarantee (T-023) |
+
+## Run 2026-11-01 — Regions, public profile and remaining web surfaces
+
+**Latest cumulative result: 123 passed / 405 assertions / 0 failed**
+
+| Surface | What was verified | Result |
+|---|---|---|
+| Regions API | `GET /api/v1/regions` is registered, returns active public regions only, and has a feature test | PASS |
+| Public professional profile | Detail endpoint returns approved rating/review aggregates; bilingual profile route builds | PASS |
+| Customer tracking UI | Schematic dispatch radar and visit-status map are rendered without claiming live map coordinates | PASS |
+| Provider procedures UI | Procedure listing, append-only correction flow, and handover form use the existing authorized API contracts | PASS |
+| Admin operations UI | Finance, privacy, reviews, support, coverage, audit and notification panels compile against real back-office methods | PASS |
+| Customer typecheck/build | `npx tsc --noEmit` and `npm run build` | PASS |
+| Admin typecheck/build | `npx vue-tsc --noEmit` and `npm run build` | PASS |
+
+These checks remain local/staging engineering evidence only. External vendor delivery, maps, payment,
+penetration testing and legal/clinical/accounting/SOS approvals remain open gates.
