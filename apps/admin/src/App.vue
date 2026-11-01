@@ -106,31 +106,49 @@ const actionBusy = ref(false);
 
 async function loadQueues() {
   const res = await api.queues();
-  if (res.ok && res.data) queues.value = res.data.queues;
-  else queueError.value = res.status === 403 ? t('لا تملك صلاحية لعرض الطوابير', 'You lack permission for these queues') : t('تعذر تحميل الطوابير', 'Could not load queues');
+  if (res.ok && res.data) {
+    queues.value = res.data.queues;
+    queueError.value = null;
+  } else {
+    queueError.value = res.status === 403 ? t('لا تملك صلاحية لعرض الطوابير', 'You lack permission for these queues') : t('تعذر تحميل الطوابير', 'Could not load queues');
+  }
+}
+
+async function runQueueAction(action: () => ReturnType<typeof api.publishService>) {
+  actionBusy.value = true;
+  queueError.value = null;
+  const res = await action();
+  actionBusy.value = false;
+  if (!res.ok) {
+    queueError.value = res.status === 403 ? t('لا تملك صلاحية لهذا الإجراء', 'You lack permission for this action') : (res.message ?? t('تعذر تنفيذ الإجراء', 'Could not complete the action'));
+    return;
+  }
+  await loadQueues();
 }
 
 async function publish(publicId: string) {
-  actionBusy.value = true;
-  await api.publishService(publicId, 'approved in operations review');
-  actionBusy.value = false;
-  await loadQueues();
+  await runQueueAction(() => api.publishService(publicId, 'approved in operations review'));
 }
 
 async function suspend(publicId: string) {
   const reason = window.prompt(t('سبب التعليق (مطلوب)', 'Suspension reason (required)'));
   if (!reason) return;
-  actionBusy.value = true;
-  await api.suspendService(publicId, reason);
-  actionBusy.value = false;
-  await loadQueues();
+  await runQueueAction(() => api.suspendService(publicId, reason));
 }
 
 async function reviewCredential(publicId: string, verdict: 'approved' | 'rejected') {
-  actionBusy.value = true;
-  await api.reviewCredential(publicId, verdict);
-  actionBusy.value = false;
-  await loadQueues();
+  await runQueueAction(() => api.reviewCredential(publicId, verdict));
+}
+
+function signOut() {
+  disconnectStream();
+  setToken(null);
+  signedIn.value = false;
+  stage.value = 'phone';
+  code.value = '';
+  events.value = [];
+  queues.value = null;
+  queueError.value = null;
 }
 
 function connectStream() {
@@ -248,7 +266,7 @@ function t(arText: string, enText: string) {
                               : health === 'degraded' ? t('الخدمة متعطلة', 'Service degraded')
                               : t('جارٍ الفحص…', 'Checking…') }}
           </span>
-          <button class="link" @click="signedIn = false">{{ t('تسجيل الخروج', 'Sign out') }}</button>
+          <button class="link" @click="signOut">{{ t('تسجيل الخروج', 'Sign out') }}</button>
         </div>
       </aside>
 

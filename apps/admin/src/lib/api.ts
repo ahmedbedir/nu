@@ -78,43 +78,65 @@ export function openOperationsStream(
     return () => undefined;
   }
 
-  const controller = new AbortController();
   const base = (import.meta.env.VITE_API_BASE as string) || 'http://127.0.0.1:8000/api/v1';
+  let controller: AbortController | null = null;
+  let stopped = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryDelay = 1000;
 
-  onState('connecting');
-  void fetch(`${base}/admin/operations/stream`, {
-    headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
-    signal: controller.signal,
-  }).then(async (response) => {
-    if (!response.ok || !response.body) throw new Error(`stream_${response.status}`);
-    onState('open');
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let kind: StreamEvent['kind'] = 'booking';
+  const connect = async (): Promise<void> => {
+    if (stopped) return;
+    controller = new AbortController();
+    onState('connecting');
+    try {
+      const response = await fetch(`${base}/admin/operations/stream`, {
+        headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) throw new Error(`stream_${response.status}`);
+      onState('open');
+      retryDelay = 1000;
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let kind: StreamEvent['kind'] = 'booking';
 
-    while (!controller.signal.aborted) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split('\n\n');
-      buffer = frames.pop() || '';
-      for (const frame of frames) {
-        const eventLine = frame.split('\n').find((line) => line.startsWith('event:'));
-        const dataLine = frame.split('\n').find((line) => line.startsWith('data:'));
-        if (eventLine?.includes('sos')) kind = 'sos';
-        else if (eventLine?.includes('booking')) kind = 'booking';
-        if (dataLine) {
-          try { onEvent({ kind, ...JSON.parse(dataLine.replace(/^data:\s*/, '')) }); } catch { /* ignore malformed frame */ }
+      while (!stopped) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          const eventLine = frame.split('\n').find((line) => line.startsWith('event:'));
+          const dataLine = frame.split('\n').find((line) => line.startsWith('data:'));
+          if (eventLine?.includes('sos')) kind = 'sos';
+          else if (eventLine?.includes('booking')) kind = 'booking';
+          if (dataLine) {
+            try { onEvent({ kind, ...JSON.parse(dataLine.replace(/^data:\s*/, '')) }); } catch { /* ignore malformed frame */ }
+          }
         }
       }
+      if (!stopped) onState('closed');
+    } catch {
+      if (!stopped) onState('error');
+    } finally {
+      controller = null;
+      if (!stopped) {
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          void connect();
+        }, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 30000);
+      }
     }
-  }).catch(() => {
-    if (!controller.signal.aborted) onState('error');
-  });
+  };
 
+  void connect();
   return () => {
-    controller.abort();
+    stopped = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    controller?.abort();
     onState('closed');
   };
 }

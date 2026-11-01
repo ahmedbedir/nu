@@ -236,7 +236,7 @@ export const api = {
 
   quoteBooking: (bookingId: string) =>
     request<{
-      quote: { public_id: string; version: number; lines: QuoteLine[]; subtotal: string; total: string; currency: string };
+      quote: { id: number; public_id: string; version: number; lines: QuoteLine[]; subtotal: string; total: string; currency: string };
     }>(`/bookings/${bookingId}/quote`, { method: 'POST' }),
 
   confirmBooking: (bookingId: string, quoteVersion: number) =>

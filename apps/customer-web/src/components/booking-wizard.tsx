@@ -47,7 +47,7 @@ export function BookingWizard({ locale, dict, service }: { locale: Locale; dict:
   const [addressId, setAddressId] = useState('');
   const [gender, setGender] = useState<'female' | 'male'>('female');
   const [bookingId, setBookingId] = useState('');
-  const [quote, setQuote] = useState<{ total: string; currency: string; lines: any[] } | null>(null);
+  const [quote, setQuote] = useState<{ id: number; version: number; total: string; currency: string; lines: any[] } | null>(null);
   const [error, setError] = useState<{ message: string; code?: string; details?: any } | null>(null);
   const [busy, setBusy] = useState(false);
   const [showAddress, setShowAddress] = useState(false);
@@ -133,7 +133,7 @@ export function BookingWizard({ locale, dict, service }: { locale: Locale; dict:
   async function confirm() {
     if (!bookingId || !quote) return;
     setBusy(true); setError(null);
-    const result = await api.confirmBooking(bookingId, (quote as any).version);
+    const result = await api.confirmBooking(bookingId, quote.id);
     setBusy(false);
     if (!result.ok) { setError(result); return; }
     setStage('confirmed');

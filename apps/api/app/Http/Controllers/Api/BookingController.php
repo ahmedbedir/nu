@@ -205,6 +205,7 @@ class BookingController extends Controller
         $quote = $this->bookings->price($booking);
 
         return response()->json(['quote' => [
+            'id' => $quote->id,
             'public_id' => $quote->public_id,
             'version' => $quote->version,
             'lines' => $quote->lines,
