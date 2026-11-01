@@ -21,7 +21,7 @@ Flutter SDK is not installed in this environment.
 | Customer web | ~90% | Next build passes; Arabic/English; full booking lifecycle |
 | Provider web mode | ~85% | onboarding, credentials, presence, offers, visits, wallet |
 | Admin web | ~85% | operations SSE, queues, catalog, credential, finance/ops actions |
-| Automated verification | ~70% of locally executable scope | 121 tests / 388 assertions, HTTP smoke, builds |
+| Automated verification | ~70% of locally executable scope | 122 tests / 401 assertions, HTTP smoke, builds |
 | Stitch integration | ~85% of usable flows | `docs/SCREEN_INVENTORY.md` per screen |
 | Technical staging readiness | ~85% | CI, env examples, migration guard, deployment docs |
 | Public production readiness | not closed | external vendors and sign-offs remain |
