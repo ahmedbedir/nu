@@ -3,7 +3,7 @@
 **Date:** 2026-10-27
 **Scope:** Web/API/Admin closure before mobile
 **Repository:** `D:\nu`
-**Latest verified API result:** **121 passed / 388 assertions / 0 failed**
+**Latest verified API result:** **122 passed / 401 assertions / 0 failed**
 
 > Evidence-based report. External integrations and legal approvals are not marked
 > complete when they were not executed or signed.
@@ -104,7 +104,7 @@ maps every supplied Stitch screen; static demo HTML is never shipped as producti
 ## 4. Verification evidence
 
 ```text
-API tests:      121 passed / 388 assertions / 0 failed
+API tests:      122 passed / 401 assertions / 0 failed
 HTTP smoke:     13 / 13 PASS
 Customer build: PASS (28 routes)
 Admin build:    PASS

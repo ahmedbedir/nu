@@ -116,7 +116,7 @@ class BookingFlowTest extends TestCase
         Sanctum::actingAs($customer);
         $quote = $this->postJson("/api/v1/bookings/{$bookingId}/quote")->assertOk();
         $this->assertGreaterThan(0, (float) $quote->json('quote.total'));
-        $quoteId = $quote->json('quote.version');
+        $quoteId = $quote->json('quote.id');
 
         $confirmed = $this->postJson("/api/v1/bookings/{$bookingId}/confirm", ['quote_id' => $quoteId])->assertOk();
         $this->assertSame('confirmed', $confirmed->json('booking.state'));
@@ -348,5 +348,60 @@ class BookingFlowTest extends TestCase
         $this->assertTrue($lines->contains(fn ($l) => $l['kind'] === 'callout'));
         $this->assertTrue($lines->contains(fn ($l) => in_array($l['kind'], ['procedure', 'time'], true)));
         $this->assertTrue($lines->contains(fn ($l) => $l['kind'] === 'travel'));
+    }
+
+    public function test_confirm_targets_the_returned_quote_row_not_the_version(): void
+    {
+        // Interleave another booking's quote so this booking's quote primary key
+        // diverges from its version (id 2/v1, then id 3/v2): sending the version
+        // number as quote_id used to accept the stale row.
+        [$customer, $patient, $address, $service] = $this->bookableSetup();
+        $providerAccount = User::factory()->create();
+        $profile = $this->provider($providerAccount, $service);
+
+        $other = Booking::factory()->create([
+            'customer_user_id' => $customer->id,
+            'patient_id' => $patient->id,
+            'visit_address_id' => $address->id,
+            'professional_profile_id' => $profile->id,
+            'state' => 'awaiting_customer_confirmation',
+        ]);
+        $other->request()->update(['service_id' => $service->id]);
+
+        Sanctum::actingAs($customer);
+        $this->postJson("/api/v1/bookings/{$other->public_id}/quote")->assertOk();
+
+        // --- target booking: full dispatch so an active hold exists ---
+        $created = $this->postJson('/api/v1/bookings', [
+            'patient_public_id' => $patient->public_id,
+            'address_public_id' => $address->public_id,
+            'service_public_id' => $service->public_id,
+            'required_gender' => 'female',
+        ])->assertCreated();
+        $bookingId = $created->json('booking.public_id');
+
+        $search = $this->postJson("/api/v1/bookings/{$bookingId}/search")->assertOk();
+        $offerId = $search->json('wave.offers.0.public_id');
+        $offer = \App\Models\DispatchOffer::query()->where('public_id', $offerId)->firstOrFail();
+        $offer->update(['expires_at' => now()->addSeconds(30)]);
+
+        Sanctum::actingAs($providerAccount);
+        $this->postJson("/api/v1/offers/{$offerId}/accept")->assertOk();
+
+        Sanctum::actingAs($customer);
+        $first = $this->postJson("/api/v1/bookings/{$bookingId}/quote")->assertOk();
+        $second = $this->postJson("/api/v1/bookings/{$bookingId}/quote")->assertOk();
+
+        $this->assertIsInt($first->json('quote.id'));
+        $this->assertNotSame($first->json('quote.id'), $first->json('quote.version'), 'id must be the row key, not the version');
+        $this->assertNotSame($first->json('quote.id'), $second->json('quote.id'));
+
+        $confirmed = $this->postJson("/api/v1/bookings/{$bookingId}/confirm", [
+            'quote_id' => $second->json('quote.id'),
+        ])->assertOk();
+        $this->assertSame('confirmed', $confirmed->json('booking.state'));
+
+        $this->assertDatabaseHas('booking_quotes', ['id' => $second->json('quote.id'), 'status' => 'accepted']);
+        $this->assertDatabaseHas('booking_quotes', ['id' => $first->json('quote.id'), 'status' => 'pending']);
     }
 }
